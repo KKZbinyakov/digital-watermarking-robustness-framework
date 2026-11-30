@@ -107,9 +107,9 @@ class DCT(Ready_Frequency_Embeddings):
     @staticmethod
     def embedding(**args):
         defaults = {"input_image": None, "watermark_bits": None, "strength": 16.0}
-        unknown = set(args) - defaults.keys()
-        if unknown:
-            raise TypeError(f"Unknown Xiong DCT embedding parameters: {sorted(unknown)}")
+        # unknown = set(args) - defaults.keys()
+        # if unknown:
+        #     raise TypeError(f"Unknown Xiong DCT embedding parameters: {sorted(unknown)}")
         args = {**defaults, **args}
 
         cdef cnp.ndarray ycbcr = validate_ycbcr_image(args["input_image"])
@@ -143,9 +143,9 @@ class DCT(Ready_Frequency_Embeddings):
     @staticmethod
     def extraction(**args):
         defaults = {"input_image": None, "num_bits": None}
-        unknown = set(args) - defaults.keys()
-        if unknown:
-            raise TypeError(f"Unknown Xiong DCT extraction parameters: {sorted(unknown)}")
+        # unknown = set(args) - defaults.keys()
+        # if unknown:
+        #     raise TypeError(f"Unknown Xiong DCT extraction parameters: {sorted(unknown)}")
         args = {**defaults, **args}
         cdef cnp.ndarray ycbcr = validate_ycbcr_image(args["input_image"])
         value = args["num_bits"]

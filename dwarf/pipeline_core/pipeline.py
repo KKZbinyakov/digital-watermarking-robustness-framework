@@ -257,6 +257,7 @@ class Parent:
                 self.config.experiment.seed,
                 self.config.output.model_dump(mode="json"),
                 str(self.config.output.directory),
+                self.config.dataset.preprocessing.color_mode,
             ),
         )
 
@@ -320,10 +321,29 @@ class Parent:
         if not case.metrics:
             return {}
 
-        operations = [("embedding", case.embedding_name, dict(case.embedding_params))]
-        operations.extend(("attack", step.name, dict(step.params)) for step in case.attack_chain)
+        base_mode = self.config.dataset.preprocessing.color_mode
+
+        def describe_operation(kind, name, params, color_mode):
+            entry = [kind, name, dict(params)]
+
+            if color_mode is not None and color_mode != base_mode:
+                route = [base_mode, color_mode]
+                if kind != "extraction":
+                    route.append(base_mode)
+                entry.append({"color_path": route})
+
+            return entry
+
+        operations = [
+            describe_operation("embedding", case.embedding_name, case.embedding_params, case.embedding_color_mode)
+        ]
+        operations.extend(
+            describe_operation("attack", step.name, step.params, step.color_mode) for step in case.attack_chain
+        )
         after_attack = len(operations)
-        operations.append(("extraction", case.extraction_name, dict(case.extraction_params)))
+        operations.append(
+            describe_operation("extraction", case.extraction_name, case.extraction_params, case.extraction_color_mode)
+        )
 
         prefix_lengths = {
             "after_embedding": 1,

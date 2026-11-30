@@ -92,9 +92,9 @@ class DWT(Ready_Frequency_Embeddings):
     def embedding(**args):
         defaults = {"input_image": None, "watermark_bits": None, "key": 0,
                     "h": None, "storage": "uint8", "return_details": None}
-        unknown = set(args) - defaults.keys()
-        if unknown:
-            raise TypeError(f"Unknown dwt embedding parameters: {sorted(unknown)}")
+        # unknown = set(args) - defaults.keys()
+        # if unknown:
+        #     raise TypeError(f"Unknown dwt embedding parameters: {sorted(unknown)}")
         args = {**defaults, **args}
         cdef cnp.ndarray image = dwt_validate_image(args["input_image"], True)
         cdef cnp.ndarray watermark = dwt_validate_bits(args["watermark_bits"])
@@ -163,9 +163,9 @@ class DWT(Ready_Frequency_Embeddings):
     def extraction(**args):
         defaults = {"input_image": None, "key": 0, "h": None,
                     "num_bits": 256, "return_details": False}
-        unknown = set(args) - defaults.keys()
-        if unknown:
-            raise TypeError(f"Unknown dwt extraction parameters: {sorted(unknown)}")
+        # unknown = set(args) - defaults.keys()
+        # if unknown:
+        #     raise TypeError(f"Unknown dwt extraction parameters: {sorted(unknown)}")
         args = {**defaults, **args}
         cdef cnp.ndarray image = dwt_validate_image(args["input_image"], False)
         cdef int h = dwt_integer("h", args["h"], 1, 65536)

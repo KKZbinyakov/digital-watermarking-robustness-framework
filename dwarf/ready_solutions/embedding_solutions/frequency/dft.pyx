@@ -152,9 +152,9 @@ class DFT(Ready_Frequency_Embeddings):
     @staticmethod
     def embedding(**args):
         defaults = {"input_image": None, "watermark_bits": None, "key": None}
-        unknown = set(args) - defaults.keys()
-        if unknown:
-            raise TypeError(f"Unknown dft embedding parameters: {sorted(unknown)}")
+        # unknown = set(args) - defaults.keys()
+        # if unknown:
+        #    raise TypeError(f"Unknown dft embedding parameters: {sorted(unknown)}")
         args = {**defaults, **args}
         cdef cnp.ndarray image = dft_validate_image(args["input_image"])
         cdef cnp.ndarray watermark = dft_validate_bits(args["watermark_bits"])
@@ -226,9 +226,9 @@ class DFT(Ready_Frequency_Embeddings):
     @staticmethod
     def extraction(**args):
         defaults = {"input_image": None, "key": None, "strength": None, "return_details": False}
-        unknown = set(args) - defaults.keys()
-        if unknown:
-            raise TypeError(f"Unknown dft extraction parameters: {sorted(unknown)}")
+        # unknown = set(args) - defaults.keys()
+        # if unknown:
+        #    raise TypeError(f"Unknown dft extraction parameters: {sorted(unknown)}")
         args = {**defaults, **args}
         cdef cnp.ndarray image = dft_validate_image(args["input_image"])
         cdef bytes key = dft_validate_key(args["key"])

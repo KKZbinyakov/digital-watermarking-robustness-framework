@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping
 from hashlib import sha256
 from typing import Any
 
-from dwarf.pipeline_core.config import ParameterSpace
+from dwarf.pipeline_core.config import ColorMode, ParameterSpace
 
 
 def compute_case_id(canonical_payload) -> str:
@@ -58,6 +58,7 @@ def expand(space: ParameterSpace) -> Iterator[dict[str, Any]]:
 class ResolvedAttackStep:
     name: str
     params: Mapping[str, Any]
+    color_mode: ColorMode | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -88,6 +89,9 @@ class Case:
 
     attack_chain: tuple[ResolvedAttackStep, ...]
     metrics: tuple[ResolvedMetric, ...]
+
+    embedding_color_mode: ColorMode | None = None
+    extraction_color_mode: ColorMode | None = None
 
 
 class Case_Builder:
@@ -155,6 +159,8 @@ class Case_Builder:
             extraction_params=ext_params,
             attack_chain=attack_chain,
             metrics=metrics,
+            embedding_color_mode=emb.embedding.color_mode,
+            extraction_color_mode=emb.extraction.color_mode,
         )
 
     def build_cases(self):
@@ -183,7 +189,7 @@ class Case_Builder:
                     for scen in self.config.attack_scenarios:
                         for step_combo in self.step_combos_by_scen[scen.id]:
                             attack_chain = tuple(
-                                ResolvedAttackStep(name=step.name, params=params)
+                                ResolvedAttackStep(name=step.name, params=params, color_mode=step.color_mode)
                                 for step, params in zip(scen.steps, step_combo, strict=True)
                             )
                             for metrics in all_metrics:

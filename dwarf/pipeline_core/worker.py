@@ -10,18 +10,20 @@ from dwarf.core.embedding_orchestrator.embedding_core import Embedding_Core
 from dwarf.core.expertise_orchestrator.expertise_core import Expertise_Core
 from dwarf.core.logs.logger import logger
 from dwarf.pipeline_core.case_builder import Case
+from dwarf.pipeline_core.color_utils import convert_color
 
 _WORKER_STATE = {}
 
 
-def init_worker(plugin_paths, watermark_spec, experiment_seed, output_spec, output_directory):
-    global _WORKER_STATE
+def init_worker(plugin_paths, watermark_spec, experiment_seed, output_spec, output_directory, base_color_mode):
     for path in plugin_paths:
         importlib.import_module(path)
+
     _WORKER_STATE["watermark_spec"] = watermark_spec
     _WORKER_STATE["experiment_seed"] = experiment_seed
     _WORKER_STATE["output_spec"] = output_spec
     _WORKER_STATE["output_directory"] = output_directory
+    _WORKER_STATE["base_color_mode"] = base_color_mode
 
 
 def bind_inputs(bindings, runtime):
@@ -73,6 +75,73 @@ def run_metrics(checkpoint, metrics, runtime, result):
     return result
 
 
+def run_operation(
+    operation,
+    operation_class,
+    runtime,
+    params,
+    *,
+    base_color_mode,
+    color_mode=None,
+    emb_args=None,
+):
+    kwargs = dict(params)
+    if operation == "extraction" and emb_args is not None:
+        kwargs.update(emb_args)
+    kwargs.update(runtime)
+
+    stage_mode = color_mode or base_color_mode
+    translate = stage_mode != base_color_mode
+
+    if translate:
+        kwargs["input_image"] = convert_color(runtime["input_image"], base_color_mode, stage_mode)
+
+    extra = {}
+
+    match operation:
+        case "embedding":
+            value = operation_class.embedding(**kwargs)
+
+            if isinstance(value, dict):
+                key = "embedded_image"
+
+                # Старые реализации DFT и DWT возвращают картинку под ключом "image".
+                if key not in value and operation_class.__name__ in ("DFT", "DWT"):
+                    key = "image"
+
+                if key not in value:
+                    raise Dwarf_Exception("embedding result must contain 'embedded_image'")
+
+                extra = value.copy()
+                value = extra.pop(key)
+
+        case "attack":
+            value = operation_class.attack(**kwargs)
+
+            # При return_stats=True эти атаки возвращают тройку.
+            if isinstance(value, tuple) and operation_class.__name__ in ("Jpeg", "Jpeg2000"):
+                value, bpp, file_bytes = value
+                extra = {"bpp": bpp, "file_bytes": file_bytes}
+
+        case "extraction":
+            value = operation_class.extraction(**kwargs)
+
+            # При return_details=True DFT и DWT возвращают словарь с битами.
+            if isinstance(value, dict):
+                value = value["bits"]
+
+        case _:
+            raise Dwarf_Exception(f"unknown pipeline operation: {operation}")
+
+    if value is None:
+        raise Dwarf_Exception(f"{operation} returned None")
+
+    if translate and operation != "extraction":
+        value = convert_color(value, stage_mode, base_color_mode)
+
+    return value, extra
+
+
 def run_case(case: Case) -> dict:
     global _WORKER_STATE
     result = {
@@ -110,30 +179,60 @@ def run_case(case: Case) -> dict:
             "extracted_bits": None,
         }
 
+        base_mode = _WORKER_STATE["base_color_mode"]
+        emb_args = []
+
+        # Встраивание
         emb_cls = Embedding_Core.get_embedding_class_by_name(case.embedding_name)
-        runtime["embedded_image"] = emb_cls.embedding(**runtime, **case.embedding_params)
-        if runtime["embedded_image"] is None:
-            raise Dwarf_Exception("embedding failed")
-        runtime["input_image"] = runtime["embedded_image"]
+
+        embedded, extra = run_operation(
+            "embedding",
+            emb_cls,
+            runtime,
+            case.embedding_params,
+            base_color_mode=base_mode,
+            color_mode=case.embedding_color_mode,
+        )
+
+        emb_args.append(extra)
+        runtime["embedded_image"] = embedded
+        runtime["input_image"] = embedded
 
         result = run_metrics("after_embedding", case.metrics, runtime, result)
 
+        # Атаки
         for step in case.attack_chain:
             atk_cls = Attack_Core.get_attack_class_by_name(step.name)
-            runtime["attacked_image"] = atk_cls.attack(**runtime, **step.params)
-            if runtime["attacked_image"] is None:
-                raise Dwarf_Exception("attack failed")
-            runtime["input_image"] = runtime["attacked_image"]
 
-        if runtime["attacked_image"] is None:
-            runtime["attacked_image"] = runtime["embedded_image"]
+            attacked, _ = run_operation(
+                "attack",
+                atk_cls,
+                runtime,
+                step.params,
+                base_color_mode=base_mode,
+                color_mode=step.color_mode,
+            )
+
+            runtime["attacked_image"] = attacked
+            runtime["input_image"] = attacked
+
+        if not case.attack_chain:
+            runtime["attacked_image"] = embedded
 
         result = run_metrics("after_attack", case.metrics, runtime, result)
 
-        runtime["extracted_watermark"] = emb_cls.extraction(**runtime, **case.extraction_params)
-        if runtime["extracted_watermark"] is None:
-            raise Dwarf_Exception("extraction failed")
+        # Извлечение
+        extracted, _ = run_operation(
+            "extraction",
+            emb_cls,
+            runtime,
+            case.extraction_params,
+            base_color_mode=base_mode,
+            color_mode=case.extraction_color_mode,
+            emb_args=emb_args[0],
+        )
 
+        runtime["extracted_watermark"] = extracted
         result = run_metrics("after_extraction", case.metrics, runtime, result)
         result["status"] = "done"
 

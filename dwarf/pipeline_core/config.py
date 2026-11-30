@@ -334,10 +334,14 @@ class ParameterSpace(StrictConfigModel):
         return 1
 
 
+ColorMode = Literal["RGB", "L", "YCbCr", "HSV", "LAB", "CMYK"]
+
+
 class OperationSpec(StrictConfigModel):
     """Parameter declaration for one pipeline operation."""
 
     params: ParameterSpace = Field(default_factory=ParameterSpace)
+    color_mode: Optional[ColorMode] = None
 
 
 class ExperimentMetadata(StrictConfigModel):
@@ -470,6 +474,7 @@ class AttackStepSpec(StrictConfigModel):
 
     name: SolutionName
     params: ParameterSpace = Field(default_factory=ParameterSpace)
+    color_mode: Optional[ColorMode] = None
 
 
 class AttackScenarioSpec(StrictConfigModel):
