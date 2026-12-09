@@ -38,7 +38,7 @@ EXPECTED_BY_CATEGORY = {
         "Unsharp_Mask",
         "Wiener_Filter",
     },
-    Ready_Geometric_Attacks: {"Crop"},
+    Ready_Geometric_Attacks: {"Crop", "Rotation", "Scaling"},
     Ready_Noise_Attacks: {"AWGN", "Impulse", "Periodic", "Poisson", "Salt_and_Pepper", "Speckle"},
 }
 

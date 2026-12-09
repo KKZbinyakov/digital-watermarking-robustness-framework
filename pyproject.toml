@@ -28,6 +28,7 @@ dependencies = [      # Эти зависимости устанавливают
 ready_solutions = [ # Список есть в документе Жени, пока сюда не буду всё записывать
     "scipy>=1.10.0",
     "torch>=2.0.0",
+    "pycontourlet @ git+https://github.com/itsmazay/pycontourlet.git@7eef4b7ec215adec14ca2537015be843aa886dab",
 ]
 codecs = [    # Кодеки для атак сжатия Heic и Avif; без них эти атаки поднимают RuntimeError
     "pillow-heif>=0.13",

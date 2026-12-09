@@ -124,3 +124,30 @@ def test_non_binary_characters_are_rejected(name, bits):
 def test_non_ascii_bit_characters_are_rejected(name):
     with pytest.raises(ValueError):
         evaluate(name, original_bits="10я1", extracted_bits="1011")
+
+
+@pytest.mark.parametrize("name, expected", [("BER", 0.5), ("Bit_Agreement", 0.5)])
+def test_dct_erasures_count_as_errors_only_when_requested(name, expected):
+    original = np.array([1, 0, 1, 0], dtype=np.uint8)
+    extracted = np.array([1, -1, 0, 0], dtype=np.int8)
+
+    with pytest.raises(ValueError, match="only 0 and 1"):
+        evaluate(name, original_bits=original, extracted_bits=extracted)
+
+    assert evaluate(
+        name,
+        original_bits=original,
+        extracted_bits=extracted,
+        count_erasures_as_errors=True,
+    ) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("name", ["BER", "Bit_Agreement"])
+def test_erasure_mode_rejects_other_extracted_values(name):
+    with pytest.raises(ValueError, match="only 0, 1, and -1"):
+        evaluate(
+            name,
+            original_bits=np.array([0, 1], dtype=np.uint8),
+            extracted_bits=np.array([-2, 1], dtype=np.int8),
+            count_erasures_as_errors=True,
+        )

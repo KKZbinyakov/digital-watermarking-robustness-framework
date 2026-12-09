@@ -4,6 +4,9 @@ Normalized Correlation-based Quantization Modulation for Robust Watermarking (20
 https://doi.org/10.1109/TMM.2014.2340695
 """
 
+from collections import OrderedDict
+from hashlib import sha256
+
 import numpy as np
 cimport numpy as cnp
 cimport cython
@@ -17,6 +20,10 @@ from dwarf.ready_solutions.utils.embedding_utils_pyx cimport (
 )
 
 cnp.import_array()
+
+# Повторные атаки одного контейнера не требуют повторного перебора 65536 h.
+# Хранятся только результаты последних 16 сочетаний изображения, ЦВЗ и ключа.
+_DWT_CALIBRATION_CACHE = OrderedDict()
 
 
 @cython.boundscheck(False)
@@ -134,8 +141,20 @@ class DWT(Ready_Frequency_Embeddings):
             apply_haar_dwt(coeffs, scratch, 3)
             dwt_prepare_core(coeffs, permutation, reference, unit, tangent, stats, flags)
         if automatic:
-            h, expected_sse, count, full_count = dwt_calibrate(
-                image, coefficients, unit, tangent, stats, permutation, eta, bits, targets, _embed_core)
+            signature = sha256()
+            for component in (image, watermark, permutation_array, reference_array, eta_array):
+                signature.update(component.tobytes())
+            cache_key = signature.digest()
+            cached = _DWT_CALIBRATION_CACHE.get(cache_key)
+            if cached is None:
+                cached = dwt_calibrate(
+                    image, coefficients, unit, tangent, stats, permutation, eta, bits, targets, _embed_core)
+                _DWT_CALIBRATION_CACHE[cache_key] = cached
+                if len(_DWT_CALIBRATION_CACHE) > 16:
+                    _DWT_CALIBRATION_CACHE.popitem(last=False)
+            else:
+                _DWT_CALIBRATION_CACHE.move_to_end(cache_key)
+            h, expected_sse, count, full_count = cached
             calibration = {"candidates": 65536, "valid_candidates": count,
                            "full_idwt_fallbacks": full_count, "target_psnr_db": 42.0,
                            "tolerance_db": 0.01, "selection_uses_ber": False}

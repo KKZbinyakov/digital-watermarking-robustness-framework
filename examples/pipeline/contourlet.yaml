@@ -1,0 +1,132 @@
+# Runnable Akhaee Contourlet profile on five study scenes. Attack grids follow
+# Tables I-III and Figure 11; published values and limitations are recorded in
+# contourlet_paper_reproduction_manifest.yaml.
+schema_version: 1
+
+experiment:
+  name: contourlet-frequency-pipeline
+  description: Semi-blind Contourlet profile with paper attack grids and a per-image key passed between pipeline stages.
+  seed: 2010
+  repeats: 1
+  tags: [frequency, contourlet]
+
+plugins:
+  - dwarf.ready_solutions
+
+dataset:
+  type: directory
+  path: ../../tests/data_embed/images/Contourlet_Akhaee2010
+  recursive: false
+  extensions: [.bmp]
+  shuffle: false
+  preprocessing:
+    color_mode: L
+    exif_transpose: false
+
+watermark:
+  type: random_bits
+  length: 128
+  scope: per_image
+
+embeddings:
+  - id: contourlet
+    name: Contourlet
+    embedding:
+      params:
+        fixed:
+          a3: 1.6
+          return_details: true
+    extraction:
+      params:
+        fixed:
+          beta_cap: 2.0
+          noise_std: 0.0
+
+attack_scenarios:
+  - id: clean
+    steps: []
+  - id: jpeg
+    steps:
+      - name: Jpeg
+        params:
+          fixed:
+            grayscale: true
+          grid:
+            quality: [10, 15, 20, 25, 30, 35, 50, 60, 80]
+        color_mode: RGB
+  - id: awgn
+    steps:
+      - name: AWGN
+        params:
+          fixed:
+            seed: 2010
+            grayscale_first_channel: true
+          grid:
+            sigma: [0.0392156862745098, 0.0588235294117647, 0.0784313725490196, 0.0980392156862745, 0.1176470588235294]
+        color_mode: RGB
+  - id: salt-pepper
+    steps:
+      - name: Salt_and_Pepper
+        params:
+          fixed:
+            seed: 2010
+          grid:
+            density: [0.01, 0.02, 0.03, 0.04, 0.05]
+        color_mode: RGB
+  - id: rotation
+    steps:
+      - name: Rotation
+        params:
+          fixed:
+            expand: false
+          grid:
+            angle: [-90, -60, -30, -10, -5, -2, -1, -0.5, 0.5, 1, 2, 5, 10, 30, 60, 90]
+        color_mode: RGB
+  - id: scaling
+    steps:
+      - name: Scaling
+        params:
+          fixed:
+            restore_size: true
+          grid:
+            factor: [0.75, 0.8, 0.9, 1.1, 1.5, 2.0]
+        color_mode: RGB
+
+metrics:
+  - id: embedding-psnr
+    name: PSNR
+    checkpoint: after_embedding
+    inputs:
+      original_image: original_image
+      distorted_image: embedded_image
+    color_mode: RGB
+  - id: embedding-q
+    name: Akhaee_Q
+    checkpoint: after_embedding
+    inputs:
+      original_image: original_image
+      distorted_image: embedded_image
+    params:
+      fixed:
+        block_size: 16
+  - id: ber
+    name: BER
+    checkpoint: after_extraction
+    inputs:
+      original_bits: original_watermark
+      extracted_bits: extracted_watermark
+
+execution:
+  backend: process
+  workers: 1
+  max_in_flight: 1
+  start_method: spawn
+
+output:
+  directory: ../../runs_contourlet/profile
+  overwrite: false
+  save_images: none
+  exports: [csv]
+
+report:
+  enabled: false

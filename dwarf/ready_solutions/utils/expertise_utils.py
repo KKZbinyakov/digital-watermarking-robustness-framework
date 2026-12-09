@@ -430,7 +430,7 @@ def align_bits(original_bits: str, extracted_bits: str, allow_length_mismatch: b
     return original_bits[:length], extracted_bits[:length], length
 
 
-def bits_to_array(bits) -> np.ndarray:
+def bits_to_array(bits, *, allow_erasure: bool = False) -> np.ndarray:
     """
     Переводит битовую строку в массив нулей и единиц.
 
@@ -441,9 +441,11 @@ def bits_to_array(bits) -> np.ndarray:
     Args:
         bits (str | array-like): строка из символов '0' и '1' либо одномерная
             бинарная последовательность, как её передаёт pipeline
+        allow_erasure (bool): разрешить значение -1 в массиве извлечённых битов
 
     Returns:
-        np.ndarray: массив длины len(bits) типа uint8 со значениями 0 и 1
+        np.ndarray: массив длины len(bits) типа uint8 со значениями 0 и 1;
+            при allow_erasure=True массив int8 со значениями -1, 0 и 1
 
     Raises:
         ValueError: если строка содержит символы, отличные от '0' и '1'
@@ -459,9 +461,13 @@ def bits_to_array(bits) -> np.ndarray:
     array = np.asarray(bits)
     if array.ndim != 1:
         raise ValueError(f"bit sequence must be one-dimensional, got shape {array.shape}")
-    if array.dtype.kind not in "biu" or np.any((array != 0) & (array != 1)):
-        raise ValueError("bit sequence must contain only 0 and 1")
-    return np.ascontiguousarray(array, dtype=np.uint8)
+    allowed = (array == 0) | (array == 1)
+    if allow_erasure:
+        allowed |= array == -1
+    if array.dtype.kind not in "biu" or not np.all(allowed):
+        values = "0, 1, and -1" if allow_erasure else "0 and 1"
+        raise ValueError(f"bit sequence must contain only {values}")
+    return np.ascontiguousarray(array, dtype=np.int8 if allow_erasure else np.uint8)
 
 
 def bits_to_pm1(bits: str) -> np.ndarray:

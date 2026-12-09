@@ -1,4 +1,4 @@
-"""Build only the Cython extensions used by the DCT, DWT and DFT paper runs."""
+"""Build Cython extensions used by standalone frequency paper runs."""
 
 import argparse
 import os
@@ -15,6 +15,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--algorithms", nargs="+", choices=("dct", "dwt", "dft", "contourlet"),
+                        default=("dct", "dwt", "dft"))
     args = parser.parse_args()
 
     repo = args.repo.resolve()
@@ -30,7 +32,7 @@ def main():
             f"dwarf.ready_solutions.embedding_solutions.frequency.{name}": Path(
                 f"dwarf/ready_solutions/embedding_solutions/frequency/{name}.pyx"
             )
-            for name in ("dct", "dwt", "dft")
+            for name in args.algorithms
         },
     }
     pxd = Path("dwarf/ready_solutions/utils/embedding_utils_pyx.pxd")

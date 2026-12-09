@@ -25,6 +25,7 @@ class Bit_Agreement(Ready_Robustness_Expertise):
                 extracted_bits (str | array-like): извлечённый бинарный ЦВЗ
                 allow_length_mismatch (bool): сравнивать общую часть при разной длине
                     (по умолчанию False)
+                count_erasures_as_errors (bool): считать извлечённое -1 ошибкой (по умолчанию False)
 
         Returns:
             float: доля совпавших бит в диапазоне от 0 до 1
@@ -32,12 +33,22 @@ class Bit_Agreement(Ready_Robustness_Expertise):
         Raises:
             ValueError: если длины различаются без разрешения либо общая часть пуста
         """
-        defaults = {"original_bits": None, "extracted_bits": None, "allow_length_mismatch": False}
+        defaults = {
+            "original_bits": None,
+            "extracted_bits": None,
+            "allow_length_mismatch": False,
+            "count_erasures_as_errors": False,
+        }
         args = {**defaults, **args}
+        count_erasures = args["count_erasures_as_errors"]
+        if not isinstance(count_erasures, (bool, np.bool_)):
+            raise TypeError("count_erasures_as_errors must be bool")
         original, extracted, length = align_bits(
             args["original_bits"], args["extracted_bits"], bool(args["allow_length_mismatch"])
         )
         if length == 0:
             raise ValueError("nothing to compare: both bit strings are empty")
-        matches = np.count_nonzero(bits_to_array(original) == bits_to_array(extracted))
+        matches = np.count_nonzero(
+            bits_to_array(original) == bits_to_array(extracted, allow_erasure=count_erasures)
+        )
         return float(matches / length)

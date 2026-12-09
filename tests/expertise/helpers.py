@@ -7,6 +7,7 @@ from dwarf.core.expertise_orchestrator.expertise_core import Expertise_Core
 
 IMPERCEPTIBILITY_METRICS = frozenset(
     {
+        "Akhaee_Q",
         "BRISQUE",
         "DISTS",
         "FSIM",
@@ -24,6 +25,8 @@ IMPERCEPTIBILITY_METRICS = frozenset(
 ROBUSTNESS_METRICS = frozenset(
     {
         "AUC",
+        "Akhaee_Capacity",
+        "Contourlet_Rotation_MSE",
         "Accuracy",
         "BER",
         "F1",
@@ -60,6 +63,16 @@ def evaluate(name: str, **arguments) -> float:
 
 def arguments_for(name: str, original: np.ndarray, distorted: np.ndarray) -> dict:
     """Build representative valid arguments for a registered metric."""
+    if name == "Akhaee_Q":
+        return {"original_image": original, "distorted_image": distorted, "block_size": 16}
+    if name == "Akhaee_Capacity":
+        return {"message_lengths": np.array([32, 64, 128]), "ber_values": np.array([0.0, 0.005, 0.02])}
+    if name == "Contourlet_Rotation_MSE":
+        return {
+            "original_sigma": np.array([2.0, 4.0]),
+            "rotated_sigma_f0": np.array([2.0, 5.0]),
+            "rotated_sigma_f1": np.array([3.0, 3.0]),
+        }
     if name in NO_REFERENCE_METRICS:
         return {"input_image": distorted}
     if name in FULL_REFERENCE_METRICS:
