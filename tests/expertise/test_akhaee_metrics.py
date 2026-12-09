@@ -60,7 +60,7 @@ def test_contourlet_rotation_mse_selects_lower_branch_per_block():
 
 
 def test_contourlet_rotation_mse_can_select_branch_closest_to_key():
-    kwargs = dict(original_sigma=[5], rotated_sigma_f0=[1], rotated_sigma_f1=[6])
+    kwargs = {"original_sigma": [5], "rotated_sigma_f0": [1], "rotated_sigma_f1": [6]}
     assert Contourlet_Rotation_MSE.expertise(**kwargs) == 16.0
     assert Contourlet_Rotation_MSE.expertise(**kwargs, branch_mode="min_distance") == 1.0
 
