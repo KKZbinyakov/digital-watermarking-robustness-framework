@@ -160,8 +160,8 @@ def run_dwt(algorithm, experiment, output):
             np.random.SeedSequence([seed, index, watermark_spec["seed_sequence_suffix"]])
         ).integers(0, 2, watermark_spec["bit_count"], dtype=np.uint8)
         embedded = algorithm.embedding(input_image=original, watermark_bits=bits, key=key)
-        marked = np.clip(np.floor(embedded["image"] + 0.5), 0, 255).astype(np.uint8)
-        assert np.array_equal(marked.astype(np.float64), embedded["image"])
+        marked = np.clip(np.floor(embedded["embedded_image"] + 0.5), 0, 255).astype(np.uint8)
+        assert np.array_equal(marked.astype(np.float64), embedded["embedded_image"])
         quality.append(
             {
                 "image": name,
@@ -220,7 +220,7 @@ def run_dft(algorithm, experiment, output):
             )
             key = hashlib.sha256(f"{watermark_spec['key_namespace']}:{seed}:{name}:{trial}".encode()).digest()
             embedded = algorithm.embedding(input_image=original, watermark_bits=bits, key=key)
-            marked = embedded["image"]
+            marked = embedded["embedded_image"]
             quality.append({"image": name, "trial": trial, "psnr_db": image_metric("PSNR", original, marked)})
             if name == experiment["weibull"]["host"] and trial == experiment["weibull"]["trial"]:
                 details = algorithm.extraction(

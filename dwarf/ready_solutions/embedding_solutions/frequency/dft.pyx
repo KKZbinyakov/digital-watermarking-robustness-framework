@@ -214,7 +214,7 @@ class DFT(Ready_Frequency_Embeddings):
         psnr = float("inf") if sse == 0.0 else 10.0 * log10(65025.0 * 262144.0 / sse)
         if not isfinite(psnr) or not target_psnr <= psnr <= target_psnr + 0.001:
             raise ValueError("TARGET_UNREACHABLE: uint8 quantization cannot meet 0.001 dB tolerance")
-        return {"status": "OK", "profile": "barni-dft-psnr-v02", "image": result_array,
+        return {"status": "OK", "profile": "barni-dft-psnr-v02", "embedded_image": result_array,
                 "strength": strength, "nominal_strength": nominal_strength,
                 "mean_mask": mean_mask, "clipped_pixels": clipped, "psnr_db": psnr,
                 "max_ifft_imaginary": imaginary_error, "num_bits": 64,

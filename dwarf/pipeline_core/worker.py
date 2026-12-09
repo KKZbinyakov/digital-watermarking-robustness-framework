@@ -14,6 +14,14 @@ from dwarf.pipeline_core.color_utils import convert_color
 
 _WORKER_STATE = {}
 
+METRIC_IMAGE_ARTIFACTS = frozenset(
+    {
+        "original_image",
+        "embedded_image",
+        "attacked_image",
+    }
+)
+
 
 def init_worker(plugin_paths, watermark_spec, experiment_seed, output_spec, output_directory, base_color_mode):
     for path in plugin_paths:
@@ -26,13 +34,17 @@ def init_worker(plugin_paths, watermark_spec, experiment_seed, output_spec, outp
     _WORKER_STATE["base_color_mode"] = base_color_mode
 
 
-def bind_inputs(bindings, runtime):
+def bind_inputs(bindings, runtime, *, base_color_mode, color_mode):
     out = {}
+
     for name, artifact in bindings.items():
         value = runtime[artifact]
-        if isinstance(value, np.ndarray) and value.ndim == 2:
-            value = np.stack([value] * 3, axis=-1)
+
+        if artifact in METRIC_IMAGE_ARTIFACTS and color_mode is not None:
+            value = convert_color(value, base_color_mode, color_mode)
+
         out[name] = value
+
     return out
 
 
@@ -68,7 +80,12 @@ def generate_watermark(spec: dict, base_seed: int, case_seed: int, image_id: str
 def run_metrics(checkpoint, metrics, runtime, result):
     for metric in metrics:
         if metric.checkpoint == checkpoint:
-            bound_inputs = bind_inputs(metric.inputs, runtime)
+            bound_inputs = bind_inputs(
+                metric.inputs,
+                runtime,
+                base_color_mode=_WORKER_STATE["base_color_mode"],
+                color_mode=metric.color_mode,
+            )
             result["metrics"][metric.id] = Expertise_Core.get_expertise_class_by_name(metric.name).expertise(
                 **bound_inputs, **metric.params
             )
@@ -105,9 +122,9 @@ def run_operation(
             if isinstance(value, dict):
                 key = "embedded_image"
 
-                # Старые реализации DFT и DWT возвращают картинку под ключом "image".
-                if key not in value and operation_class.__name__ in ("DFT", "DWT"):
-                    key = "image"
+                # # Старые реализации DFT и DWT возвращают картинку под ключом "image".
+                # if key not in value and operation_class.__name__ in ("DFT", "DWT"):
+                #     key = "image"
 
                 if key not in value:
                     raise Dwarf_Exception("embedding result must contain 'embedded_image'")

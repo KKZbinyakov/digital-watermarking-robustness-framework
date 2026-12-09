@@ -13,6 +13,7 @@ from PIL import Image, ImageOps
 
 from dwarf.core.dwarf_exceptions import Dwarf_Exception
 from dwarf.core.logs.logger import logger
+from dwarf.pipeline_core.color_utils import convert_color
 
 
 def make_shm_name(run_id: str, image_id: str) -> str:
@@ -72,7 +73,7 @@ class Ds_Core:
         self.image_type: type = np.uint8
         self.image_color_model: str = config.get("image_color_model")
         self.image_geometry: list = config.get("image_geometry")
-        self.image_color_models: list[str] = ["RGB", "RGBA", "CMYK", "L"]
+        self.image_color_models: list[str] = ["RGB", "RGBA", "CMYK", "L", "YCbCr"]
         self.extensions: list = [".png", ".jpg", ".bmp"]
         self.MANIFEST_FILE_PATH = config.get("manifest_file_path")
         self.RETRY_COUNT = 3
@@ -187,6 +188,8 @@ class Ds_Core:
                     image = image.convert("L")
                 case "CMYK":
                     image = image.convert("CMYK")
+                # case "YCbCr":
+                #     image = image.convert("YCbCr")
                 case _:
                     raise Dwarf_Exception("Incorrect color model")
             return image
@@ -237,6 +240,11 @@ class Ds_Core:
             if self.exif_transpose:
                 image = ImageOps.exif_transpose(image)
             image = self.image_to_correct_geometry(image)
+
+            if self.image_color_model == "YCbCr":
+                rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+                return convert_color(rgb, "RGB", "YCbCr")
+
             image = self.image_to_color_model(image)
             image = self.image_to_type(image)
             return image

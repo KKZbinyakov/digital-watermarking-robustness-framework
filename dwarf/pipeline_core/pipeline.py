@@ -19,7 +19,7 @@ from dwarf.pipeline_core.config_loader import ExperimentConfig
 from dwarf.pipeline_core.db import SQLite_DB
 from dwarf.pipeline_core.execution import resolve_in_flight, resolve_start_method, resolve_workers
 from dwarf.pipeline_core.export_metrics import export_metrics
-from dwarf.pipeline_core.worker import init_worker, run_case
+from dwarf.pipeline_core.worker import METRIC_IMAGE_ARTIFACTS, init_worker, run_case
 
 
 def _run_loader(loader_config):
@@ -354,8 +354,24 @@ class Parent:
         metric_paths = {}
         for metric in case.metrics:
             length = prefix_lengths[metric.checkpoint]
+            metric_operations = operations[:length]
+
+            if metric.color_mode is not None and metric.color_mode != base_mode:
+                artifacts = sorted(METRIC_IMAGE_ARTIFACTS.intersection(metric.inputs.values()))
+                if artifacts:
+                    metric_operations.append(
+                        [
+                            "convert",
+                            "metric_inputs",
+                            {
+                                "color_path": [base_mode, metric.color_mode],
+                                "artifacts": artifacts,
+                            },
+                        ]
+                    )
+
             operations_json = json.dumps(
-                operations[:length],
+                metric_operations,
                 ensure_ascii=False,
                 sort_keys=True,
                 separators=(",", ":"),

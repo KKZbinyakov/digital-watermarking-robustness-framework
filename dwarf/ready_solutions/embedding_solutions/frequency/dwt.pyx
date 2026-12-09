@@ -151,7 +151,7 @@ class DWT(Ready_Frequency_Embeddings):
         result = quantized.astype(np.uint8) if args["storage"] == "uint8" else floating
         if not details:
             return result
-        return {"image": result, "profile": "dwt-256-T78-v1", "h": h,
+        return {"embedded_image": result, "profile": "dwt-256-T78-v1", "h": h,
                 "delta": h / 65536.0, "storage": args["storage"], "psnr_db": psnr,
                 "numpy_version": np.__version__, "num_bits": 256,
                 "zero_vectors": int(np.count_nonzero(flags_array & 1)),

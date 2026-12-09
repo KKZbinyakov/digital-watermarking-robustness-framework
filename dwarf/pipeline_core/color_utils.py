@@ -87,7 +87,32 @@ def _to_matrix(image, model: str) -> np.ndarray:
     elif array.ndim != 3 or array.shape[2] != channels:
         raise ValueError(f"expected a {model} image matrix of shape (H, W, {channels}), got {array.shape}")
 
+    if model == "YCbCr":
+        if array.dtype != np.float64:
+            raise TypeError("YCbCr input must be np.float64")
+        if not np.isfinite(array).all():
+            raise ValueError("There is a non finite value in array")
+        return array.copy(order="C")
+
     return np.clip(array, 0, 255).round().astype(np.uint8)
+
+
+def _quantize_u8(values):
+    return np.clip(np.floor(values + 0.5), 0, 255).astype(np.uint8)
+
+
+def _rgb_to_ycbcr(rgb):
+    r, g, b = np.moveaxis(rgb.astype(np.float64), -1, 0)
+    y = 0.299 * r + 0.587 * g + 0.114 * b
+    return np.stack((y, (b - y) / 1.772, (r - y) / 1.402), axis=-1)
+
+
+def _ycbcr_to_rgb(data):
+    y, cb, cr = np.moveaxis(data, -1, 0)
+    r = y + 1.402 * cr
+    b = y + 1.772 * cb
+    g = (y - 0.299 * r - 0.114 * b) / 0.587
+    return _quantize_u8(np.stack((r, g, b), axis=-1))
 
 
 def convert_color(image, source: str, target: str) -> np.ndarray:
@@ -100,7 +125,7 @@ def convert_color(image, source: str, target: str) -> np.ndarray:
 
     Все каналы всех моделей представлены целыми уровнями 0..255, поэтому
     перевод в общем случае необратим: цену перевода считают conversion_loss
-    и convert_with_loss.
+    и convert_with_loss. Исключением является только YCbCr, так как он работает с float64 для большей точности.
 
     Результат создаётся копированием, поэтому его можно менять на месте,
     не затрагивая матрицу вызывающего кода.
@@ -127,6 +152,27 @@ def convert_color(image, source: str, target: str) -> np.ndarray:
 
     if source == target:
         return data
+
+    if target == "YCbCr":
+        if source == "L":
+            result = np.zeros((*data.shape, 3), dtype=np.float64)
+            result[..., 0] = data
+            return result
+
+        if source != "RGB":
+            data = np.asarray(Image.fromarray(data, source).convert("RGB"))
+
+        return _rgb_to_ycbcr(data)
+
+    if source == "YCbCr":
+        if target == "L":
+            return _quantize_u8(data[..., 0])
+
+        data = _ycbcr_to_rgb(data)
+        if target == "RGB":
+            return data
+
+        source = "RGB"
 
     img = Image.fromarray(data, source)
 
@@ -176,8 +222,8 @@ def conversion_loss(image, source: str, target: str) -> dict:
     original = _to_matrix(image, source)
 
     restored = convert_color(convert_color(original, source, target), target, source)
-    difference = np.abs(restored.astype(np.int16) - original.astype(np.int16))
-    mse = float(np.mean(difference.astype(np.float64) ** 2))
+    difference = np.abs(np.subtract(restored, original, dtype=np.float64))
+    mse = float(np.mean(difference**2))
     changed_pixels = difference != 0
     if changed_pixels.ndim == 3:
         changed_pixels = changed_pixels.any(axis=2)
@@ -186,7 +232,7 @@ def conversion_loss(image, source: str, target: str) -> dict:
         "source": source,
         "target": target,
         "mean_abs": float(difference.mean()),
-        "max_abs": int(difference.max()),
+        "max_abs": float(difference.max()),
         "changed": float(changed_pixels.mean()),
         "psnr": math.inf if mse == 0.0 else 10.0 * math.log10(255.0**2 / mse),
         "lossless": bool(np.array_equal(restored, original)),

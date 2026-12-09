@@ -364,7 +364,7 @@ class ExperimentMetadata(StrictConfigModel):
 class ImagePreprocessingSpec(StrictConfigModel):
     """Deterministic preprocessing requested from the dataset source."""
 
-    color_mode: Literal["RGB", "L"] = "RGB"
+    color_mode: Literal["RGB", "L", "YCbCr"] = "RGB"
     resize: Optional[tuple[StrictPositiveInt, StrictPositiveInt]] = None
     resample: Literal["nearest", "bilinear", "bicubic", "lanczos"] = "lanczos"
     exif_transpose: StrictBool = True
@@ -493,6 +493,7 @@ class MetricBindingSpec(StrictConfigModel):
     checkpoint: MetricCheckpoint
     inputs: Mapping[ParameterName, ArtifactReference]
     params: ParameterSpace = Field(default_factory=ParameterSpace)
+    color_mode: ColorMode | None = None
 
     @field_validator("inputs")
     @classmethod

@@ -68,6 +68,7 @@ class ResolvedMetric:
     checkpoint: str
     inputs: Mapping[str, str]
     params: Mapping[str, Any]
+    color_mode: ColorMode | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -140,6 +141,11 @@ class Case_Builder:
             "metrics": [(m.id, m.name, m.checkpoint, dict(m.inputs), dict(m.params)) for m in metrics],
             "repeat_index": repeat,
         }
+
+        metric_color_modes = {m.id: m.color_mode for m in metrics if m.color_mode is not None}
+        if metric_color_modes:
+            payload["metric_color_modes"] = metric_color_modes
+
         canonical_payload = None
         canonical_payload = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         case_id = compute_case_id(canonical_payload)
@@ -178,7 +184,14 @@ class Case_Builder:
         for combo in self.metric_combos:
             all_metrics.append(
                 tuple(
-                    ResolvedMetric(id=m.id, name=m.name, checkpoint=m.checkpoint, inputs=m.inputs, params=params)
+                    ResolvedMetric(
+                        id=m.id,
+                        name=m.name,
+                        checkpoint=m.checkpoint,
+                        inputs=m.inputs,
+                        params=params,
+                        color_mode=m.color_mode,
+                    )
                     for m, params in zip(self.config.metrics, combo, strict=True)
                 )
             )
