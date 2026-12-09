@@ -24,6 +24,8 @@ EXPECTED_ATTACKS = frozenset(
         "Color_Quantization",
         "Color_Space_Noise",
         "Crop",
+        "Rotation",
+        "Scaling",
         "Dithering",
         "Flif",
         "Gamma_Correction",

@@ -3,6 +3,8 @@
 import numpy as np
 import pytest
 
+from dwarf.pipeline_core.color_utils import convert_color
+
 from .helpers import attack_class, changed_pixel_count, mean_absolute_error, run_attack
 
 
@@ -10,6 +12,21 @@ def test_awgn_higher_sigma_distorts_more(photo):
     weak_error = mean_absolute_error(run_attack("AWGN", photo, sigma=0.01, seed=1), photo)
     strong_error = mean_absolute_error(run_attack("AWGN", photo, sigma=0.08, seed=1), photo)
     assert strong_error > weak_error
+
+
+def test_awgn_grayscale_first_channel_matches_paper_attack_bridge():
+    gray = np.arange(32 * 32, dtype=np.uint16).reshape(32, 32).astype(np.uint8)
+    rgb = np.repeat(gray[..., None], 3, axis=2)
+    reference = run_attack("AWGN", rgb, sigma=0.04, seed=17)[..., 0]
+    result = run_attack("AWGN", rgb, sigma=0.04, seed=17, grayscale_first_channel=True)
+
+    assert np.array_equal(result, np.repeat(reference[..., None], 3, axis=2))
+    assert np.array_equal(convert_color(result, "RGB", "L"), reference)
+
+
+def test_awgn_grayscale_first_channel_requires_gray_rgb(photo):
+    with pytest.raises(ValueError, match="identical RGB channels"):
+        run_attack("AWGN", photo, seed=17, grayscale_first_channel=True)
 
 
 def test_impulse_higher_density_corrupts_more_pixels(photo):

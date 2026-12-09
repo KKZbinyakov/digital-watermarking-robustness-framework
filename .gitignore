@@ -33,6 +33,8 @@ ENV/
 Thumbs.db
 
 # ---- Generated run outputs (framework results) ----
+runs_contourlet/
+/runs_frequency/
 embeded.jpg
 croped.jpg
 logs/*.log

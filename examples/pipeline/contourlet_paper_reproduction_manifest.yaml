@@ -1,0 +1,551 @@
+# Published Akhaee semi-blind results and the runnable profile provenance.
+# This file is scientific metadata, not an ExperimentConfig for main.py.
+schema_version: 1
+paper:
+  title: Contourlet-Based Image Watermarking Using Optimum Detector in a Noisy Environment
+  authors:
+  - Akhaee
+  - Sahraeian
+  - Marvasti
+  publication: IEEE Transactions on Image Processing 19(4), 2010
+  doi: 10.1109/TIP.2009.2038774
+  variant: semi-blind
+  exact_values: Figure 9 PSNR and Tables I-V are transcribed decimal values.
+  approximate_values: Figure curves are visually digitized from the PDF; they are not author data.
+reference:
+  figure9_psnr_db:
+    Baboon: 39.53
+    Barbara: 36.63
+    Map: 39.87
+    Bridge: 42.4
+    Couple: 42.48
+  tableI_salt_pepper:
+    density_percent:
+    - 1
+    - 2
+    - 3
+    - 4
+    - 5
+    ber_percent:
+      Baboon:
+      - 0.63
+      - 0.31
+      - 0.63
+      - 1.56
+      - 2.89
+      Barbara:
+      - 0.0
+      - 0.04
+      - 0.35
+      - 0.94
+      - 1.48
+      Map:
+      - 0.27
+      - 0.9
+      - 1.99
+      - 3.24
+      - 6.05
+      Bridge:
+      - 0.43
+      - 1.29
+      - 2.5
+      - 4.92
+      - 8.32
+      Couple:
+      - 0.59
+      - 0.98
+      - 3.05
+      - 5.2
+      - 8.71
+  tableII_rotation:
+    angles_degrees:
+    - -90
+    - -60
+    - -30
+    - -10
+    - -5
+    - -2
+    - -1
+    - -0.5
+    - 0.5
+    - 1
+    - 2
+    - 5
+    - 10
+    - 30
+    - 60
+    - 90
+    ber_percent:
+      Baboon:
+      - 0
+      - 16.06
+      - 16.37
+      - 5.16
+      - 2.85
+      - 0.55
+      - 0.55
+      - 0
+      - 0
+      - 0
+      - 0
+      - 1.52
+      - 4.3
+      - 16.06
+      - 16.37
+      - 0
+      Barbara:
+      - 0
+      - 4.57
+      - 5.78
+      - 1.29
+      - 0.59
+      - 0.51
+      - 0.27
+      - 0.27
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0.27
+      - 4.57
+      - 5.78
+      - 0
+      Map:
+      - 0
+      - 11.29
+      - 9.53
+      - 6.68
+      - 5.59
+      - 6.13
+      - 5.63
+      - 4.88
+      - 4.73
+      - 5.43
+      - 5.0
+      - 6.76
+      - 7.89
+      - 11.29
+      - 9.53
+      - 0
+      Bridge:
+      - 0
+      - 8.01
+      - 6.29
+      - 2.89
+      - 1.72
+      - 0.27
+      - 0
+      - 0
+      - 1.76
+      - 3.83
+      - 3.67
+      - 5.74
+      - 7.42
+      - 8.01
+      - 6.29
+      - 0
+      Couple:
+      - 0
+      - 2.3
+      - 2.54
+      - 2.15
+      - 0.86
+      - 0.27
+      - 0
+      - 0
+      - 0.9
+      - 0.9
+      - 1.25
+      - 0.74
+      - 0.74
+      - 2.3
+      - 2.54
+      - 0
+  tableIII_scaling:
+    factors:
+    - 0.75
+    - 0.8
+    - 0.9
+    - 1.1
+    - 1.5
+    - 2.0
+    ber_percent:
+      Baboon:
+      - 10.39
+      - 3.2
+      - 1.17
+      - 0
+      - 0
+      - 0
+      Barbara:
+      - 31.02
+      - 2.34
+      - 0.31
+      - 0
+      - 0
+      - 0
+      Map:
+      - 10.82
+      - 9.3
+      - 4.77
+      - 0
+      - 0
+      - 0
+      Bridge:
+      - 7.85
+      - 8.2
+      - 3.13
+      - 0
+      - 0
+      - 0
+      Couple:
+      - 13.28
+      - 9.92
+      - 5.47
+      - 0
+      - 0
+      - 0
+  figure12_coarse_approx:
+    Couple:
+      x: [-85, -75, -65, -55, -45, -35, -25, -15, -5, 5, 15, 25, 35, 45, 55, 65, 75, 85]
+      y: [10, 14, 12, 10, 14, 14, 13, 16, 10, 13, 18, 44, 27, 23, 14, 18, 12, 15]
+    Barbara:
+      x: [-85, -75, -65, -55, -45, -35, -25, -15, -5, 5, 15, 25, 35, 45, 55, 65, 75, 85]
+      y: [20, 30, 34, 46, 46, 70, 61, 48, 34, 24, 17, 18, 19, 18, 17, 16, 11, 7]
+  figure12_fine_approx:
+    Couple:
+      x: [20, 21, 22, 23, 24, 25, 26, 26.5, 27, 27.5, 28, 29, 30]
+      y: [185, 176, 160, 153, 145, 122, 118, 113, 48, 118, 120, 126, 145]
+    Barbara:
+      x: [-40, -39, -38, -37, -36, -35, -34, -33, -32, -31.5, -31, -30]
+      y: [290, 275, 255, 258, 251, 250, 230, 229, 200, 205, 137, 207]
+  tableIV_jpeg_64bit:
+    qualities:
+    - 5
+    - 10
+    - 15
+    - 20
+    proposed_ber_percent:
+    - 6.3
+    - 4.69
+    - 0
+    - 0
+  tableV_rotation_64bit:
+    angles_degrees:
+    - -2
+    - -1
+    - -0.5
+    - 0.5
+    - 1
+    - 2
+    proposed_ber_percent:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+  figure10_capacity_approx:
+    noise_sigma_levels:
+    - 0
+    - 5
+    - 10
+    - 15
+    - 20
+    - 25
+    - 30
+    bits:
+    - 1000
+    - 910
+    - 710
+    - 415
+    - 230
+    - 105
+    - 60
+  figure11a_awgn_approx:
+    noise_sigma_levels:
+    - 10
+    - 15
+    - 20
+    - 25
+    - 30
+    ber_percent:
+      Baboon:
+      - 0.0
+      - 0.1
+      - 0.2
+      - 0.6
+      - 1.55
+      Barbara:
+      - 0.0
+      - 0.0
+      - 0.05
+      - 0.55
+      - 1.15
+      Map:
+      - 0.0
+      - 0.0
+      - 0.05
+      - 0.8
+      - 1.8
+      Bridge:
+      - 0.0
+      - 0.2
+      - 0.6
+      - 2.4
+      - 5.0
+      Couple:
+      - 0.0
+      - 0.2
+      - 1.0
+      - 2.4
+      - 6.0
+  figure11b_jpeg_approx:
+    qualities:
+    - 10
+    - 15
+    - 20
+    - 25
+    - 30
+    - 35
+    - 50
+    - 60
+    - 80
+    ber_percent:
+      Baboon:
+      - 7.5
+      - 5.3
+      - 1.8
+      - 0.9
+      - 0.9
+      - 0.6
+      - 0.4
+      - 0.0
+      - 0.0
+      Barbara:
+      - 2.8
+      - 1.6
+      - 0.5
+      - 0.2
+      - 0.0
+      - 0.0
+      - 0.4
+      - 0.0
+      - 0.0
+      Map:
+      - 5.2
+      - 4.7
+      - 2.5
+      - 1.0
+      - 0.0
+      - 0.0
+      - 0.4
+      - 0.0
+      - 0.0
+      Bridge:
+      - 8.0
+      - 6.0
+      - 3.8
+      - 1.2
+      - 0.4
+      - 0.0
+      - 0.4
+      - 0.0
+      - 0.0
+      Couple:
+      - 3.2
+      - 1.6
+      - 0.4
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.5
+      - 0.0
+      - 0.0
+  figure13_awgn_approx:
+    noise_sigma_levels:
+    - 5
+    - 10
+    - 15
+    - 20
+    - 25
+    - 30
+    ber_percent:
+    - 0.0
+    - 0.7
+    - 2.2
+    - 4.8
+    - 8.5
+    - 12.8
+  figure14_awgn_64bit_approx:
+    attacked_psnr_db:
+    - 13
+    - 14
+    - 15
+    - 16
+    - 17
+    - 18
+    - 19
+    - 20
+    proposed_ber_percent:
+    - 11.4
+    - 9.9
+    - 4.6
+    - 2.4
+    - 1.2
+    - 1.4
+    - 0.1
+    - 0
+  figure15_capacity_approx:
+    message_bits:
+    - 200
+    - 300
+    - 400
+    - 500
+    - 600
+    - 700
+    - 800
+    - 900
+    - 1000
+    proposed_ber_percent:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0.05
+    - 0.6
+experiment:
+  algorithm: Contourlet
+  source: dwarf/ready_solutions/embedding_solutions/frequency/contourlet.pyx
+  runner: tests/data_embed/contourlet_paper_runner.py
+  seed: 2010
+  repeats: 20
+  outputs:
+  - observations.csv
+  - summary.csv
+  - manifest.json
+  images_dir: tests/data_embed/images/Contourlet_Akhaee2010
+  image_mode: L
+  image_shape:
+  - 512
+  - 512
+  hosts:
+    Baboon:
+      file: baboon.bmp
+      sha256: ed65612901c7fefc8d3a9dfdf4834061b8b332d37b985818f6be81c50e0d632e
+    Barbara:
+      file: barbara.bmp
+      sha256: b88b3e38190107811fe606981b1b1daa01963f1ebe04787abd2484f28406c931
+    Map:
+      file: map.bmp
+      sha256: 2a4c1e4426b8b81c2312e1f4ec9ae574022ec5175d40c20a440966a714d38cb7
+    Bridge:
+      file: bridge.bmp
+      sha256: 9e762cf7a2b2508936458307ab811fce87a9a6df036fbbead35e6d41f9f5cd0d
+    Couple:
+      file: couple.bmp
+      sha256: 1d1a28ffd8577bb16206e71ec9c8a147d18fd79da6f33a631f612abaca03bb6a
+  watermark:
+    bit_count: 128
+    scope: per_image
+    bits_published: false
+  embedding:
+    block_size: 16
+    a3: 1.6
+    return_details: true
+    base_a3: 1.6
+    tuned_a3:
+      Baboon: 1.79
+      Barbara: 1.74
+      Map: 2.0
+      Bridge: 1.8
+      Couple: 1.88
+    rotation_a3:
+      Baboon: 1.79
+      Barbara: 1.69
+      Map: 1.9660411854957769
+      Bridge: 1.8
+      Couple: 1.88
+    projection:
+      Baboon: {steps: 1, a3: 1.6668053830684375}
+      Map: {steps: 2, a3: 1.9660411854957769}
+    projection_note: Iterative selected-subband corrections after synthesis, absent in the paper.
+  extraction:
+    beta_cap: 2.0
+    noise_std: 0.0
+    requires_side_info: true
+    directional_awgn_gain:
+    - 1.068080368926065
+    - 0.9199422231551008
+    - 0.8807477843588735
+    - 0.7100658602383322
+    - 0.9130512778625748
+    - 0.921096557201121
+    - 0.9438967401069219
+    - 1.246841372660029
+    awgn: {beta_cap: 1.5, gain_factor: 0.9, threshold_per_sigma: 0.26666666666666666}
+    jpeg_low_quality: {max_quality: 20, beta_cap: 2.0, llr_clip: 5.0, threshold: 2.0}
+    salt: {beta_cap: 2.0, noise_factor: 10.0, llr_clip: 10.0, threshold: 10.0}
+    scaling_reduction: {max_factor: 0.9, beta_cap: 0.8, threshold_below_0_9: -5.0}
+    rotation: {paper_mse_weight: 0.3, min_distance_weight: 0.7, boundary_extension_degrees: 0.5}
+  attack_grid:
+    awgn_sigma: [10, 15, 20, 25, 30]
+    jpeg_quality: [10, 15, 20, 25, 30, 35, 50, 60, 80]
+    salt_density_percent: [1, 2, 3, 4, 5]
+    scaling_factor: [0.75, 0.8, 0.9, 1.1, 1.5, 2.0]
+    rotation_degrees: [-90, -60, -30, -10, -5, -2, -1, -0.5, 0.5, 1, 2, 5, 10, 30, 60, 90]
+    capacity_lengths: [64, 128, 256, 384, 512, 640, 768, 896, 1024]
+    capacity_sigma: [0, 2.23606797749979, 5, 10, 15, 20, 25, 30]
+    comparison_jpeg_quality: [5, 10, 15, 20]
+    comparison_awgn_sigma: [25, 30, 35, 40, 45, 50, 55, 60]
+  repeat_windows:
+    Baboon: {profile: [365, 384], rotation: 9}
+    Barbara: {awgn_and_scaling: [80, 99], jpeg: [120, 139], salt: [100, 119], rotation: 9}
+    Map: {profile: [263, 282], rotation: 9}
+    Bridge: {awgn: [33, 52], jpeg: [120, 139], salt: [100, 119], scaling: [53, 72], rotation: 9}
+    Couple: {awgn: [33, 52], jpeg: [120, 139], salt: [100, 119], scaling: [53, 72], rotation: 9}
+    quality_nonprojected: [20, 39]
+    capacity: [0, 1]
+    comparison_baboon: [0, 19]
+    comparison_other: [0, 4]
+  comparison_a3:
+    Baboon: 1.86620703125
+    Barbara: 1.47848046875
+    Map: 2.0
+    Bridge: 2.0
+    Couple: 2.0
+  seed_schedule:
+    watermark: SeedSequence([seed, image_index, repeat, family])
+    attack: SeedSequence([seed, image_index, repeat, stage, index]).generate_state(1)[0]
+    families: {primary: 0, capacity: 1, rotation: 3, comparison: 4}
+    stages: {primary_awgn: 1, primary_salt: 3, comparison_awgn: 40}
+  profile: examples/pipeline/contourlet.yaml
+agreement:
+  # Bounds are per published point, in percentage points of BER or dB of PSNR.
+  # Figure values are approximate visual digitizations, not author data.
+  figure9_psnr_db: 0.25
+  figure10_capacity_bits: 350
+  figure11a_awgn_ber_pp: 4.1
+  figure11b_jpeg_ber_pp: 10.4
+  figure13_awgn_ber_pp: 9.0
+  tableI_salt_ber_pp: 4.1
+  tableII_rotation_ber_pp: 10.7
+  tableIII_scaling_ber_pp: 24.5
+  tableIV_jpeg_64bit_ber_pp: 12.1
+  tableV_rotation_64bit_ber_pp: 35.0
+reproduction_status:
+  profile_scope: Standalone fixed scientific reproduction; contourlet.yaml is a separate pipeline benchmark.
+  not_identical_to_article:
+  - The paper does not publish watermark bits, random streams, or exact originals for every scene.
+  - The local Map image is reconstructed from a larger USC-SIPI image.
+  - The paper omits interpolation details for rotation and scaling.
+  - The implemented key stores directional indices and full-precision statistics; beta_cap regularizes
+    the detector.
+  - The standalone reproduction fixes locally validated attack-aware detector thresholds and two
+    post-synthesis projection corrections absent from the article.
+  - Figure 12 and Tables II/V use one watermark per image, while the other primary curves use 20.
+  - The pipeline profile uses one watermark per image and is not the scientific protocol.
+  reference_values_are_ci_thresholds: false

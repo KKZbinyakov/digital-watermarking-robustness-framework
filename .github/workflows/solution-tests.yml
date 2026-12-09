@@ -50,9 +50,9 @@ jobs:
       - name: Build Cython extensions
         run: python setup.py build_ext --inplace
 
-      # No dedicated tests target Contourlet, DCT, DFT, or DWT.
-      # Package builds and registry imports still compile/load their extensions.
-      # Model-backed pyiqa checks and author-image audits remain opt-in.
+      # Full article reproductions in test_dct.py, test_dwt.py, and test_dft.py
+      # remain separate from this fast CI suite.
+      # Model-backed pyiqa checks remain opt-in.
       - name: Run solution and pipeline tests
         run: >-
           python -m pytest -q -ra --no-cov
@@ -60,8 +60,11 @@ jobs:
           tests/attacks
           tests/expertise
           tests/embeddings/test_adc_abw.py
-          tests/embeddings/test_contourlet_wu2023.py
+          tests/embeddings/test_contourlet.py
+          tests/embeddings/test_dct_ycbcr.py
+          tests/embeddings/test_frequency_pipeline_profiles.py
           tests/test_categories.py
+          tests/test_codestyle.py
           tests/pipeline_core
 
       - name: Upload test results

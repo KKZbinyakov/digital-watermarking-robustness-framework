@@ -55,33 +55,21 @@ cdef long long dwt_rounding_sse(const double[:, ::1] coeffs,
                                  bint* near_half) noexcept nogil
 
 
-cdef void contourlet_luma_core(const double[:, :, :] rgb, double[:, ::1] result) noexcept nogil
-cdef object contourlet_validate_image(object value)
-cdef object contourlet_validate_bits(object value)
-cdef double contourlet_positive_float(object name, object value)
-cdef object contourlet_integer(object name, object value, object minimum=*)
-cdef bint contourlet_boolean(object name, object value)
-cdef object contourlet_choice(object name, object value, object choices)
-cdef object contourlet_to_luma(object image)
-cdef object contourlet_preserve_spatial_moments(object original, object marked, object degree, object seed=*)
-cdef object contourlet_lowpass_analysis(object image, object coefficient_scale=*)
-cdef object contourlet_lowpass_synthesis_delta(object coarse_delta, object coefficient_scale=*)
-cdef object contourlet_blocks(object image, object block_size)
-cdef object contourlet_carrier_indices(object num_bits, object rows, object columns, object layout)
-cdef object contourlet_adaptive_steps(object blocks, object delta0)
-cdef object contourlet_embed_core(object lowpass, object bits, object delta0, object block_size, object max_iterations=*, object carrier_layout=*)
-cdef object contourlet_extract_core(object lowpass, object num_bits, object delta0, object block_size, object carrier_layout=*)
-cdef object contourlet_arnold(object bits, object iterations, object inverse=*, object matrix=*)
-cdef double contourlet_weighted_moment(object weights, object x, object y, object p, object q)
-cdef object contourlet_moment_transform(object image, object target_std, object output_shape, object sign_mode=*)
-cdef object contourlet_warp_forward(object image, object source_to_normalized, object output_shape)
-cdef object contourlet_warp_inverse_delta(object normalized_delta, object source_to_normalized, object output_shape)
-cdef object contourlet_full_bounds_transform(object image_shape, object source_to_normalized)
-cdef object contourlet_invariant_centroid(object image, object radius, object iterations=*)
-cdef object contourlet_roi_origin(object image, object roi_size, object centroid_radius)
-cdef object contourlet_centered_roi_origin(object image, object roi_size)
-cdef object contourlet_normalized_luma(object image, object normalize, object target_std, object canonical_shape, object bounds_mode=*, object sign_mode=*)
-cdef object contourlet_profile_geometry(object roi_size, object block_size, object canonical_shape)
+cdef cnp.ndarray contourlet_validate_image(object image)
+cdef cnp.ndarray contourlet_luma(object image)
+cdef cnp.ndarray contourlet_merge_luma(object original, object marked_luma)
+cdef cnp.ndarray contourlet_validate_bits(object watermark)
+cdef double contourlet_validate_a3(object value)
+cdef object contourlet_select_blocks(object luma, Py_ssize_t count)
+cdef object contourlet_decompose(object block)
+cdef cnp.ndarray contourlet_reconstruct(object coefficients)
+cdef int contourlet_select_subband(object directions)
+cdef object contourlet_fit_ggd(object coefficients)
+cdef object contourlet_strength(object coefficients, double a3, int bit)
+cdef int contourlet_detect(object coefficients, double beta, double sigma_x,
+                           double a3, double noise_std, double decision_threshold,
+                           double coefficient_llr_clip)
+
 
 cdef cnp.ndarray dft_validate_image(object image)
 cdef cnp.ndarray dft_validate_bits(object watermark)

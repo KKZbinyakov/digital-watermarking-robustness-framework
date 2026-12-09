@@ -658,152 +658,47 @@ cdef long long dwt_rounding_sse(const double[:, ::1] coeffs,
     return total
 
 
-import math as contourlet_math
-import operator as contourlet_operator
-from scipy.ndimage import affine_transform as contourlet_affine_transform
-from scipy.ndimage import convolve1d as contourlet_convolve1d
+cdef cnp.ndarray contourlet_validate_image(object image):
+    """Accept paper-style grayscale uint8 or DCT-style YCbCr float64."""
+    if image is None:
+        raise ValueError("input_image is required")
+    arr = np.asarray(image)
+    if arr.ndim == 2 and arr.dtype == np.uint8:
+        pass
+    elif arr.ndim == 3 and arr.shape[2] == 3 and arr.dtype == np.float64:
+        if not np.all(np.isfinite(arr)):
+            raise ValueError("input_image must contain only finite YCbCr values")
+    else:
+        raise TypeError("input_image must be grayscale uint8 or YCbCr float64")
+    if arr.shape[0] < 16 or arr.shape[1] < 16:
+        raise ValueError("input_image must contain at least one 16x16 block")
+    return np.ascontiguousarray(arr)
 
 
-CONTOURLET_WU_ANALYSIS_TAPS = np.array(
-    [
-        -0.010182337649086284,
-        0.0,
-        0.019233304448274095,
-        0.0,
-        -0.037193816690412405,
-        0.0,
-        0.06873077913133242,
-        0.0,
-        -0.1364716087690037,
-        0.0,
-        0.44547727214752497,
-        0.7071067811865476,
-        0.44547727214752497,
-        0.0,
-        -0.1364716087690037,
-        0.0,
-        0.06873077913133242,
-        0.0,
-        -0.037193816690412405,
-        0.0,
-        0.019233304448274095,
-        0.0,
-        -0.010182337649086284,
-    ],
-    dtype=np.float64,
-)
+cdef cnp.ndarray contourlet_luma(object image):
+    """Return a separate float64 luminance plane for block processing."""
+    arr = np.asarray(image)
+    return np.array(arr if arr.ndim == 2 else arr[:, :, 0], dtype=np.float64, order="C", copy=True)
 
 
-CONTOURLET_WU_SYNTHESIS_TAPS = np.array(
-    [
-        -0.0001466256621468425,
-        0.0,
-        0.0005539191681102939,
-        0.0,
-        -0.0015943278016769325,
-        0.0,
-        0.004002790066940809,
-        0.0,
-        -0.009625731475207483,
-        0.0,
-        0.027484278919498686,
-        -0.010182337649086284,
-        -0.032441663141041334,
-        0.019233304448274095,
-        0.04522994383724128,
-        -0.037193816690412405,
-        -0.05667209121196076,
-        0.06873077913133242,
-        0.06618649579553824,
-        -0.1364716087690037,
-        -0.07235863289861688,
-        0.44547727214752497,
-        0.7816205624171361,
-        0.44547727214752497,
-        -0.07235863289861688,
-        -0.1364716087690037,
-        0.06618649579553824,
-        0.06873077913133242,
-        -0.05667209121196076,
-        -0.037193816690412405,
-        0.04522994383724128,
-        0.019233304448274095,
-        -0.032441663141041334,
-        -0.010182337649086284,
-        0.027484278919498686,
-        0.0,
-        -0.009625731475207483,
-        0.0,
-        0.004002790066940809,
-        0.0,
-        -0.0015943278016769325,
-        0.0,
-        0.0005539191681102939,
-        0.0,
-        -0.0001466256621468425,
-    ],
-    dtype=np.float64,
-)
+cdef cnp.ndarray contourlet_merge_luma(object original, object marked_luma):
+    """Preserve chroma and the input type; quantize only the grayscale path."""
+    result = np.array(original, order="C", copy=True)
+    if result.ndim == 2:
+        result[:] = np.clip(np.rint(marked_luma), 0, 255).astype(np.uint8)
+    else:
+        result[:, :, 0] = marked_luma
+    return result
 
 
-CONTOURLET_WU_SWAP_XY = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
-
-
-@cython.boundscheck(False)
-@cython.wraparound(False)
-cdef void contourlet_luma_core(const double[:, :, :] rgb, double[:, ::1] result) noexcept nogil:
-    """
-    Вычисляет яркость в одном проходе без промежуточных RGB-плоскостей.
-
-    Args:
-        rgb: проверенный RGB-массив float64 с произвольными шагами.
-        result: выходная яркостная матрица формы (H, W).
-    """
-    cdef Py_ssize_t row, column
-    cdef double red, green, blue
-    for row in range(rgb.shape[0]):
-        for column in range(rgb.shape[1]):
-            red = 0.299 * rgb[row, column, 0]
-            green = 0.587 * rgb[row, column, 1]
-            blue = 0.114 * rgb[row, column, 2]
-            result[row, column] = (red + green) + blue
-
-
-cdef object contourlet_validate_image(object value):
-    """
-    Проверяет входное RGB-изображение uint8 без изменения данных.
-
-    Args:
-        value: массив формы (H, W, 3).
-
-    Returns:
-        Проверенный массив изображения.
-    """
-    image = np.asarray(value)
-    if image.ndim != 3 or image.shape[2] != 3:
-        raise ValueError(f"input_image must have shape (H, W, 3), got {image.shape}")
-    if image.dtype != np.uint8:
-        raise TypeError(f"input_image must have dtype uint8, got {image.dtype}")
-    if image.shape[0] < 16 or image.shape[1] < 16:
-        raise ValueError("input_image is too small for contourlet watermarking")
-    return image
-
-
-cdef object contourlet_validate_bits(object value):
-    """
-    Проверяет одномерный двоичный ЦВЗ uint8.
-
-    Args:
-        value: последовательность битов ЦВЗ.
-
-    Returns:
-        Непрерывный массив битов uint8.
-    """
-    bits = np.asarray(value)
+cdef cnp.ndarray contourlet_validate_bits(object watermark):
+    if watermark is None:
+        raise ValueError("watermark_bits is required")
+    bits = np.asarray(watermark)
     if bits.ndim != 1:
-        raise ValueError("watermark_bits must be a one-dimensional array")
+        raise ValueError("watermark_bits must be one-dimensional")
     if bits.dtype != np.uint8:
-        raise TypeError(f"watermark_bits must have dtype uint8, got {bits.dtype}")
+        raise TypeError("watermark_bits must have dtype uint8")
     if bits.size == 0:
         raise ValueError("watermark_bits must not be empty")
     if np.any((bits != 0) & (bits != 1)):
@@ -811,653 +706,156 @@ cdef object contourlet_validate_bits(object value):
     return np.ascontiguousarray(bits)
 
 
-cdef double contourlet_positive_float(object name, object value):
-    """
-    Проверяет положительный конечный числовой параметр.
-
-    Args:
-        name: имя параметра.
-        value: проверяемое значение.
-
-    Returns:
-        Проверенное значение float.
-    """
-    if isinstance(value, (bool, np.bool_)):
-        raise TypeError(f"{name} must be a positive finite number")
-    result = float(value)
-    if not np.isfinite(result) or result <= 0.0:
-        raise ValueError(f"{name} must be a positive finite number")
-    return result
-
-
-cdef object contourlet_integer(object name, object value, object minimum=0):
-    """
-    Проверяет целочисленный параметр и его нижнюю границу.
-
-    Args:
-        name: имя параметра.
-        value: проверяемое значение.
-        minimum: минимально допустимое значение.
-
-    Returns:
-        Проверенное целое число.
-    """
-    if isinstance(value, (bool, np.bool_)):
-        raise TypeError(f"{name} must be an integer, not bool")
+cdef double contourlet_validate_a3(object value):
     try:
-        result = contourlet_operator.index(value)
-    except TypeError:
-        raise TypeError(f"{name} must be an integer") from None
-    if result < minimum:
-        raise ValueError(f"{name} must be at least {minimum}, got {result}")
-    return result
-
-
-cdef bint contourlet_boolean(object name, object value):
-    """
-    Проверяет логический параметр.
-
-    Args:
-        name: имя параметра.
-        value: проверяемое значение.
-
-    Returns:
-        Логическое значение параметра.
-    """
-    if not isinstance(value, (bool, np.bool_)):
-        raise TypeError(f"{name} must be a boolean")
-    return bool(value)
-
-
-cdef object contourlet_choice(object name, object value, object choices):
-    """
-    Проверяет строковый параметр по набору допустимых значений.
-
-    Args:
-        name: имя параметра.
-        value: проверяемая строка.
-        choices: допустимые значения.
-
-    Returns:
-        Проверенная строка.
-    """
-    if not isinstance(value, str) or value not in choices:
-        allowed = ", ".join(repr(choice) for choice in choices)
-        raise ValueError(f"{name} must be one of {allowed}")
+        value = float(value)
+    except (TypeError, ValueError):
+        raise TypeError("a3 must be a finite number") from None
+    if not np.isfinite(value) or not 1.3 < value <= 2.0:
+        raise ValueError("a3 must be in the paper's practical range (1.3, 2.0]")
     return value
 
 
-cdef object contourlet_to_luma(object image):
-    """
-    Вычисляет яркость RGB с коэффициентами 0.299, 0.587 и 0.114.
-
-    Args:
-        image: RGB-массив формы (H, W, 3).
-
-    Returns:
-        Яркостная матрица float64.
-    """
-    rgb = image.astype(np.float64, copy=False)
-    if rgb.ndim != 3 or rgb.shape[2] < 3:
-        return 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
-    result = np.empty((rgb.shape[0], rgb.shape[1]), dtype=np.float64)
-    cdef const double[:, :, :] source_view = rgb
-    cdef double[:, ::1] target_view = result
-    with nogil:
-        contourlet_luma_core(source_view, target_view)
-    return result
-
-
-cdef object contourlet_preserve_spatial_moments(object original, object marked, object degree, object seed=2026):
-    """
-    Компенсирует изменение яркостных моментов минимальной пространственной поправкой.
-
-    Args:
-        original: исходное RGB-изображение uint8.
-        marked: изображение после встраивания uint8.
-        degree: максимальный порядок сохраняемых моментов.
-        seed: зерно детерминированного округления поправки.
-
-    Returns:
-        RGB-изображение uint8 с компенсированными моментами.
-    """
-    height, width = original.shape[:2]
-    yy, xx = np.indices((height, width), dtype=np.float64)
-    denominator = max(height, width) / 2.0
-    x = (xx - (width - 1.0) / 2.0) / denominator
-    y = (yy - (height - 1.0) / 2.0) / denominator
-    basis = np.stack(
-        [(x**p * y ** (order - p)).ravel() for order in range(degree + 1) for p in range(order + 1)]
-    )
-    gram = basis @ basis.T
-    difference = (contourlet_to_luma(marked) - contourlet_to_luma(original)).ravel()
-    correction = -(basis.T @ np.linalg.solve(gram, basis @ difference)).reshape((height, width))
-    magnitude = np.abs(correction)
-    integer = np.floor(magnitude)
-    fraction = magnitude - integer
-    stochastic = np.random.default_rng(seed).random(magnitude.shape) < fraction
-    increment = np.sign(correction) * (integer + stochastic)
-    pixels = np.clip(marked.astype(np.float64) + increment[..., None], 0.0, 255.0)
-    return np.ascontiguousarray(pixels.astype(np.uint8))
+cdef object contourlet_select_blocks(object luma, Py_ssize_t count):
+    """Rank 16x16 blocks by Shannon entropy; break ties in raster order."""
+    image = np.asarray(luma)
+    height, width = image.shape
+    blocks_w = width // 16
+    capacity = (height // 16) * blocks_w
+    if not 1 <= count <= capacity:
+        raise ValueError(f"watermark needs {count} blocks, capacity is {capacity}")
+    pixels = np.clip(np.rint(image), 0, 255).astype(np.uint8)
+    entropy = np.empty(capacity, dtype=np.float64)
+    for index in range(capacity):
+        row, column = divmod(index, blocks_w)
+        block = pixels[row * 16:(row + 1) * 16, column * 16:(column + 1) * 16]
+        counts = np.bincount(block.ravel(), minlength=256)
+        probabilities = counts[counts > 0] / 256.0
+        entropy[index] = -np.sum(probabilities * np.log2(probabilities))
+    selected = np.argsort(-entropy, kind="stable")[:count]
+    return np.sort(selected).astype(np.int32)
 
 
-cdef object contourlet_lowpass_analysis(object image, object coefficient_scale=1.0):
-    """
-    Вычисляет низкочастотную ветвь одной ступени PKVA.
-
-    Args:
-        image: двумерное изображение.
-        coefficient_scale: масштаб коэффициентов.
-
-    Returns:
-        Непрерывная матрица LL float64.
-    """
-    filtered = contourlet_convolve1d(np.asarray(image, dtype=np.float64), CONTOURLET_WU_ANALYSIS_TAPS, axis=0, mode="wrap")
-    filtered = contourlet_convolve1d(filtered, CONTOURLET_WU_ANALYSIS_TAPS, axis=1, mode="wrap")
-    return np.ascontiguousarray(filtered[::2, ::2] * coefficient_scale)
+cdef object contourlet_decompose(object block):
+    """Three 9-7 Laplacian-pyramid levels; eight PKVA directions at the finest scale."""
+    try:
+        import pycontourlet.PyContourlet as ct
+    except ImportError:
+        raise RuntimeError("Akhaee Contourlet requires pycontourlet") from None
+    h, g = ct.pfilters("9-7")
+    low1, band1 = ct.lpdec(np.asarray(block, dtype=np.float64), h, g)
+    low2, band2 = ct.lpdec(low1, h, g)
+    low3, band3 = ct.lpdec(low2, h, g)
+    directions = ct.dfbdec_l(band1, "pkva", 3)
+    return low3, band3, band2, directions
 
 
-cdef object contourlet_lowpass_synthesis_delta(object coarse_delta, object coefficient_scale=1.0):
-    """
-    Переносит поправку LL в пространственную область.
-
-    Args:
-        coarse_delta: изменение коэффициентов LL.
-        coefficient_scale: масштаб коэффициентов.
-
-    Returns:
-        Пространственная поправка float64.
-    """
-    coarse_delta = np.asarray(coarse_delta, dtype=np.float64)
-    expanded = np.zeros((2 * coarse_delta.shape[0], 2 * coarse_delta.shape[1]), dtype=np.float64)
-    expanded[::2, ::2] = coarse_delta / coefficient_scale
-    expanded = contourlet_convolve1d(expanded, CONTOURLET_WU_SYNTHESIS_TAPS, axis=0, mode="wrap")
-    return contourlet_convolve1d(expanded, CONTOURLET_WU_SYNTHESIS_TAPS, axis=1, mode="wrap")
+cdef cnp.ndarray contourlet_reconstruct(object coefficients):
+    import pycontourlet.PyContourlet as ct
+    low3, band3, band2, directions = coefficients
+    h, g = ct.pfilters("9-7")
+    low2 = ct.lprec(low3, band3, h, g)
+    low1 = ct.lprec(low2, band2, h, g)
+    band1 = ct.dfbrec_l(directions, "pkva")
+    return np.asarray(ct.lprec(low1, band1, h, g), dtype=np.float64)
 
 
-cdef object contourlet_blocks(object image, object block_size):
-    """
-    Представляет изображение неперекрывающимися квадратными блоками.
-
-    Args:
-        image: двумерный массив.
-        block_size: сторона блока.
-
-    Returns:
-        Массив блоков с двумя пространственными осями.
-    """
-    rows = image.shape[0] // block_size
-    columns = image.shape[1] // block_size
-    active = image[: rows * block_size, : columns * block_size]
-    return active.reshape(rows, block_size, columns, block_size).transpose(0, 2, 1, 3)
+cdef int contourlet_select_subband(object directions):
+    """Energy is the sum of squared coefficients; ties choose the first direction."""
+    return int(np.argmax([np.sum(np.square(np.asarray(band))) for band in directions]))
 
 
-cdef object contourlet_carrier_indices(object num_bits, object rows, object columns, object layout):
-    """Выбирает блоки для последовательного либо распределённого размещения битов."""
-    if layout == "first":
-        return slice(0, num_bits)
-    if layout != "spaced":
-        raise ValueError(f"unsupported carrier layout: {layout!r}")
-    side = int(sqrt(num_bits))
-    if side * side != num_bits or rows != columns or rows % side:
-        raise ValueError("spaced carrier layout requires a square payload dividing a square block grid")
-    positions = np.arange(side, dtype=np.intp) * (rows // side)
-    return (positions[:, None] * columns + positions[None, :]).ravel()
+cdef object contourlet_fit_ggd(object coefficients):
+    """Paper (23), (26): kurtosis shape estimate and ML scale estimate."""
+    from scipy.optimize import brentq
+    from scipy.special import gammaln, logsumexp
 
+    values = np.asarray(coefficients, dtype=np.float64).ravel()
+    second = float(np.mean(values * values))
+    if second <= 1e-24:
+        return 2.0, 1e-12
+    kurtosis = float(np.mean(np.square(values * values)) / (second * second))
 
-cdef object contourlet_adaptive_steps(object blocks, object delta0):
-    """
-    Вычисляет шаги квантования по формуле исходной реализации.
+    def log_theoretical_kurtosis(beta):
+        return gammaln(1.0 / beta) + gammaln(5.0 / beta) - 2.0 * gammaln(3.0 / beta)
 
-    Args:
-        blocks: массив блоков коэффициентов.
-        delta0: базовый шаг квантования.
-
-    Returns:
-        Шаг для каждого блока с ограничением энергии снизу единицей.
-    """
-    energy = np.mean(np.square(blocks, dtype=np.float64), axis=(-2, -1))
-
-
-    energy = np.maximum(energy, np.finfo(np.float64).tiny)
-    return delta0 + np.log2(1000.0 * energy) / 1000.0
-
-
-cdef object contourlet_embed_core(
-    object lowpass,
-    object bits,
-    object delta0,
-    object block_size,
-    object max_iterations=6,
-    object carrier_layout="first",
-):
-    """
-    Встраивает биты в наибольшие сингулярные значения блоков LL.
-
-    Args:
-        lowpass: матрица LL.
-        bits: двоичный ЦВЗ uint8.
-        delta0: базовый шаг.
-        block_size: сторона блока.
-        max_iterations: предел повторных проходов квантования.
-
-    Returns:
-        Изменённая матрица LL float64.
-    """
-    result = np.array(lowpass, dtype=np.float64, copy=True)
-    carriers = contourlet_blocks(result, block_size)
-    flat = np.ascontiguousarray(carriers).reshape(-1, block_size, block_size)
-    if bits.size > flat.shape[0]:
-        raise ValueError(f"Not enough payload capacity: need {bits.size} bits, available {flat.shape[0]}")
-
-    indices = contourlet_carrier_indices(bits.size, carriers.shape[0], carriers.shape[1], carrier_layout)
-    selected = flat[indices].copy()
-
-
-    for iteration in range(max_iterations):
-        steps = contourlet_adaptive_steps(selected, delta0)
-        u, singular, vh = np.linalg.svd(selected, full_matrices=False)
-        rounded = np.floor(singular[:, 0] / steps + 0.5)
-        parity = rounded.astype(np.int64) % 2
-        decoded = 1 - np.ceil(singular[:, 0] / steps).astype(np.int64) % 2
-        if iteration and np.array_equal(decoded, bits):
-            break
-        singular[:, 0] = np.where(
-            parity == bits,
-            rounded * steps + steps / 2.0,
-            rounded * steps - steps / 2.0,
-        )
-        selected[:] = (u * singular[:, None, :]) @ vh
-    flat[indices] = selected
-    carriers[:] = flat.reshape(carriers.shape)
-    return result
-
-
-cdef object contourlet_extract_core(object lowpass, object num_bits, object delta0, object block_size,
-                                    object carrier_layout="first"):
-    """
-    Извлекает биты по чётности квантованных сингулярных значений.
-
-    Args:
-        lowpass: матрица LL.
-        num_bits: число извлекаемых битов.
-        delta0: базовый шаг.
-        block_size: сторона блока.
-
-    Returns:
-        Непрерывный массив извлечённых битов int8.
-    """
-    carriers = contourlet_blocks(np.asarray(lowpass, dtype=np.float64), block_size)
-    flat = carriers.reshape(-1, block_size, block_size)
-    if num_bits > flat.shape[0]:
-        raise ValueError(f"Not enough payload capacity: need {num_bits} bits, available {flat.shape[0]}")
-    indices = contourlet_carrier_indices(num_bits, carriers.shape[0], carriers.shape[1], carrier_layout)
-    selected = flat[indices]
-    steps = contourlet_adaptive_steps(selected, delta0)
-    singular = np.linalg.svd(selected, compute_uv=False)
-    quantized = np.ceil(singular[:, 0] / steps).astype(np.int64)
-    return np.ascontiguousarray((1 - quantized % 2).astype(np.int8))
-
-
-cdef object contourlet_arnold(
-    object bits,
-    object iterations,
-    object inverse=False,
-    object matrix=(1, 1, 1, 2),
-):
-    """
-    Выполняет прямую или обратную перестановку Arnold.
-
-    Args:
-        bits: одномерный массив битов квадратного ЦВЗ.
-        iterations: число перестановок; ноль отключает обработку.
-        inverse: флаг обратного преобразования.
-        matrix: четыре коэффициента модульной матрицы.
-
-    Returns:
-        Переставленный одномерный массив битов.
-    """
-    if iterations == 0:
-        return np.ascontiguousarray(bits)
-    side = int(round(bits.size**0.5))
-    if side * side != bits.size:
-        raise ValueError("Arnold scrambling requires a square binary watermark")
-
-    source = np.asarray(bits).reshape(side, side)
-    yy, xx = np.indices((side, side))
-    a, b, c, d = matrix
-    determinant = a * d - b * c
-    if contourlet_math.gcd(determinant, side) != 1:
-        raise ValueError("Arnold matrix determinant must be invertible modulo the watermark side")
-    if inverse:
-        determinant_inverse = pow(determinant, -1, side)
-        a, b, c, d = (
-            determinant_inverse * d,
-            -determinant_inverse * b,
-            -determinant_inverse * c,
-            determinant_inverse * a,
-        )
-    target_x = (a * xx + b * yy) % side
-    target_y = (c * xx + d * yy) % side
-
-    result = source
-    for _ in range(iterations):
-        transformed = np.empty_like(result)
-        transformed[target_y, target_x] = result[yy, xx]
-        result = transformed
-    return np.ascontiguousarray(result.reshape(-1))
-
-
-cdef double contourlet_weighted_moment(object weights, object x, object y, object p, object q):
-    """
-    Вычисляет момент с нормировкой на суммарную интенсивность.
-
-    Args:
-        weights: веса интенсивности.
-        x: координаты по горизонтали.
-        y: координаты по вертикали.
-        p: степень x.
-        q: степень y.
-
-    Returns:
-        Взвешенный момент float.
-    """
-    return float(np.sum(weights * x**p * y**q) / np.sum(weights))
-
-
-cdef object contourlet_moment_transform(
-    object image,
-    object target_std,
-    object output_shape,
-    object sign_mode='fifth_moment',
-):
-    """
-    Строит моментное аффинное преобразование исходной реализации.
-
-    Args:
-        image: яркостная матрица.
-        target_std: масштаб нормализованных координат.
-        output_shape: форма выходного растра.
-        sign_mode: правило выбора знаков масштабирования.
-
-    Returns:
-        Матрица прямого преобразования 3x3.
-    """
-    weights = np.clip(np.asarray(image, dtype=np.float64), 0.0, None)
-    yy, xx = np.indices(weights.shape, dtype=np.float64)
-    mass = weights.sum()
-    if mass <= np.finfo(np.float64).eps:
-        raise ValueError("image has zero intensity mass and cannot be normalized")
-
-    centroid = np.array([(weights * xx).sum() / mass, (weights * yy).sum() / mass])
-    dx = xx - centroid[0]
-    dy = yy - centroid[1]
-    mu02 = contourlet_weighted_moment(weights, dx, dy, 0, 2)
-    if mu02 <= 1e-12:
-        raise ValueError("image moments are degenerate and cannot define an affine normalization")
-
-
-    beta = -contourlet_weighted_moment(weights, dx, dy, 1, 1) / mu02
-    shear = np.array([[1.0, beta], [0.0, 1.0]], dtype=np.float64)
-    sheared_x = dx + beta * dy
-    sheared_y = dy
-
-
-    mu20_sheared = contourlet_weighted_moment(weights, sheared_x, sheared_y, 2, 0)
-    mu02_sheared = contourlet_weighted_moment(weights, sheared_x, sheared_y, 0, 2)
-    if min(mu20_sheared, mu02_sheared) <= 1e-12:
-        raise ValueError("image moments are degenerate and cannot define an affine normalization")
-    if sign_mode == "fifth_moment":
-        mu50_sheared = contourlet_weighted_moment(weights, sheared_x, sheared_y, 5, 0)
-        mu05_sheared = contourlet_weighted_moment(weights, sheared_x, sheared_y, 0, 5)
-        alpha_sign = 1.0 if mu50_sheared >= 0.0 else -1.0
-        delta_sign = 1.0 if mu05_sheared >= 0.0 else -1.0
-    elif sign_mode in ("positive", "canonical"):
-
-
-        alpha_sign = delta_sign = 1.0
+    lower, upper = 0.1, 20.0
+    target = np.log(kurtosis)
+    if target >= log_theoretical_kurtosis(lower):
+        beta = lower
+    elif target <= log_theoretical_kurtosis(upper):
+        beta = upper
     else:
-        raise ValueError(f"unsupported normalization sign mode: {sign_mode!r}")
-    alpha = alpha_sign / np.sqrt(mu20_sheared)
-    delta = delta_sign / np.sqrt(mu02_sheared)
-    scaling = np.diag([alpha, delta])
-    scaled = scaling @ shear
-    scaled_x = scaled[0, 0] * dx + scaled[0, 1] * dy
-    scaled_y = scaled[1, 0] * dx + scaled[1, 1] * dy
+        beta = float(brentq(lambda value: log_theoretical_kurtosis(value) - target,
+                            lower, upper, xtol=1e-12))
+    nonzero = np.abs(values[values != 0.0])
+    log_sum = logsumexp(beta * np.log(nonzero))
+    log_sigma = (
+        0.5 * (gammaln(3.0 / beta) - gammaln(1.0 / beta))
+        + (np.log(beta / values.size) + log_sum) / beta
+    )
+    return beta, float(np.exp(log_sigma))
 
 
-    numerator = contourlet_weighted_moment(weights, scaled_x, scaled_y, 3, 0) + contourlet_weighted_moment(
-        weights, scaled_x, scaled_y, 1, 2
-    )
-    denominator = contourlet_weighted_moment(weights, scaled_x, scaled_y, 2, 1) + contourlet_weighted_moment(
-        weights, scaled_x, scaled_y, 0, 3
-    )
-    if sign_mode == "canonical":
-        angle = 0.0 if abs(numerator) <= 1e-15 and abs(denominator) <= 1e-15 else np.arctan2(-numerator, denominator)
-    elif abs(numerator) <= 1e-15 and abs(denominator) <= 1e-15:
-        angle = 0.0
+cdef object contourlet_strength(object coefficients, double a3, int bit):
+    """Paper (12)-(15): multiply every coefficient of the selected direction."""
+    values = np.asarray(coefficients, dtype=np.float64)
+    a1 = 1.3 - a3
+    if bit == 1:
+        factor = a1 * np.exp(-0.05 * np.abs(values)) + a3
     else:
-        ratio = np.copysign(np.inf, numerator) if abs(denominator) <= 1e-15 else numerator / denominator
-        angle = -np.arctan(ratio)
-    rotation = np.array([[np.cos(angle), np.sin(angle)], [-np.sin(angle), np.cos(angle)]])
-    oriented = rotation @ scaled
-    if sign_mode == "canonical":
-        oriented_x = oriented[0, 0] * dx + oriented[0, 1] * dy
-        if float(np.sum(weights * oriented_x**5)) < 0.0:
-            oriented[0, :] *= -1.0
-
-    output_center = np.array([(output_shape[1] - 1.0) / 2.0, (output_shape[0] - 1.0) / 2.0])
-    matrix = target_std * oriented
-    transform = np.eye(3, dtype=np.float64)
-    transform[:2, :2] = matrix
-    transform[:2, 2] = output_center - matrix @ centroid
-    return transform
+        factor = (-a1 / (a3 * a3)) * np.exp(-0.05 * np.abs(values)) + 1.0 / a3
+    return values * factor
 
 
-cdef object contourlet_warp_forward(object image, object source_to_normalized, object output_shape):
-    """
-    Переносит изображение в нормализованную координатную сетку.
+def _contourlet_log_density(observed, beta, sigma_x, a3, bit):
+    """Log of (5), using the inverse of w=x*f(x) solved by Newton iteration."""
+    from scipy.special import gammaln
 
-    Args:
-        image: яркостная матрица.
-        source_to_normalized: матрица прямого преобразования 3x3.
-        output_shape: форма результата.
-
-    Returns:
-        Результат билинейной интерполяции float64.
-    """
-    inverse = np.linalg.inv(source_to_normalized)
-    matrix = CONTOURLET_WU_SWAP_XY @ inverse[:2, :2] @ CONTOURLET_WU_SWAP_XY
-    offset = CONTOURLET_WU_SWAP_XY @ inverse[:2, 2]
-    return contourlet_affine_transform(
-        np.asarray(image, dtype=np.float64),
-        matrix,
-        offset=offset,
-        output_shape=output_shape,
-        order=1,
-        mode="constant",
-        cval=0.0,
-        prefilter=False,
-    )
-
-
-cdef object contourlet_warp_inverse_delta(
-    object normalized_delta,
-    object source_to_normalized,
-    object output_shape,
-):
-    """
-    Возвращает нормализованную поправку в исходную сетку.
-
-    Args:
-        normalized_delta: нормализованная поправка.
-        source_to_normalized: матрица прямого преобразования 3x3.
-        output_shape: форма исходного изображения.
-
-    Returns:
-        Поправка в исходных координатах float64.
-    """
-    matrix = CONTOURLET_WU_SWAP_XY @ source_to_normalized[:2, :2] @ CONTOURLET_WU_SWAP_XY
-    offset = CONTOURLET_WU_SWAP_XY @ source_to_normalized[:2, 2]
-    return contourlet_affine_transform(
-        np.asarray(normalized_delta, dtype=np.float64),
-        matrix,
-        offset=offset,
-        output_shape=output_shape,
-        order=1,
-        mode="constant",
-        cval=0.0,
-        prefilter=False,
-    )
-
-
-cdef object contourlet_full_bounds_transform(object image_shape, object source_to_normalized):
-    """
-    Смещает преобразование к полному охватывающему растру.
-
-    Args:
-        image_shape: исходные высота и ширина.
-        source_to_normalized: матрица преобразования 3x3.
-
-    Returns:
-        Скорректированная матрица и форма выходного растра.
-    """
-    height, width = image_shape
-    corners = np.array(
-        [
-            [0.0, 0.0, 1.0],
-            [width - 1.0, 0.0, 1.0],
-            [0.0, height - 1.0, 1.0],
-            [width - 1.0, height - 1.0, 1.0],
-        ],
-        dtype=np.float64,
-    )
-    mapped = (source_to_normalized @ corners.T).T[:, :2]
-    lower = np.floor(mapped.min(axis=0))
-    upper = np.ceil(mapped.max(axis=0))
-    output_shape = (
-        max(1, int(upper[1] - lower[1] + 1.0)),
-        max(1, int(upper[0] - lower[0] + 1.0)),
-    )
-    adjusted = source_to_normalized.copy()
-    adjusted[:2, 2] -= lower
-    return adjusted, output_shape
-
-
-cdef object contourlet_invariant_centroid(object image, object radius, object iterations=20):
-    """
-    Итерационно находит центроид интенсивности внутри круга.
-
-    Args:
-        image: яркостная матрица.
-        radius: радиус круга.
-        iterations: предел итераций.
-
-    Returns:
-        Координаты центра (x, y).
-    """
-    weights = np.clip(np.asarray(image, dtype=np.float64), 0.0, None)
-    yy, xx = np.indices(weights.shape, dtype=np.float64)
-    mass = weights.sum()
-    if mass <= np.finfo(np.float64).eps:
-        return (image.shape[1] - 1.0) / 2.0, (image.shape[0] - 1.0) / 2.0
-    centroid = np.array([(weights * xx).sum() / mass, (weights * yy).sum() / mass])
-    for _ in range(iterations):
-        mask = (xx - centroid[0]) ** 2 + (yy - centroid[1]) ** 2 <= radius**2
-        local = weights * mask
-        local_mass = local.sum()
-        if local_mass <= np.finfo(np.float64).eps:
+    y = np.asarray(observed, dtype=np.float64)
+    magnitude = np.abs(y)
+    a1 = 1.3 - a3
+    amplitude, offset = (a1, a3) if bit else (-a1 / (a3 * a3), 1.0 / a3)
+    x = magnitude / (amplitude * np.exp(-0.05 * magnitude) + offset)
+    for _ in range(24):
+        exponent = np.exp(-0.05 * x)
+        factor = amplitude * exponent + offset
+        derivative = factor - 0.05 * amplitude * x * exponent
+        correction = (x * factor - magnitude) / derivative
+        x = np.maximum(0.0, x - correction)
+        if np.max(np.abs(correction)) < 1e-11:
             break
-        updated = np.array([(local * xx).sum() / local_mass, (local * yy).sum() / local_mass])
-        if np.linalg.norm(updated - centroid) < 0.01:
-            centroid = updated
-            break
-        centroid = updated
-    return float(centroid[0]), float(centroid[1])
+    exponent = np.exp(-0.05 * x)
+    derivative = amplitude * exponent + offset - 0.05 * amplitude * x * exponent
+    log_alpha = 0.5 * (gammaln(3.0 / beta) - gammaln(1.0 / beta)) - np.log(sigma_x)
+    log_constant = np.log(beta) + log_alpha - np.log(2.0) - gammaln(1.0 / beta)
+    return log_constant - np.power(np.exp(log_alpha) * x, beta) - np.log(derivative)
 
 
-cdef object contourlet_roi_origin(object image, object roi_size, object centroid_radius):
-    """
-    Размещает ROI вокруг инвариантного центроида внутри изображения.
+cdef int contourlet_detect(object coefficients, double beta, double sigma_x,
+                           double a3, double noise_std, double decision_threshold,
+                           double coefficient_llr_clip):
+    """ML score (20)-(22); optionally bound each coefficient's log-likelihood."""
+    from scipy.special import logsumexp
 
-    Args:
-        image: яркостная матрица.
-        roi_size: сторона ROI.
-        centroid_radius: радиус поиска центроида.
-
-    Returns:
-        Координаты верхнего левого угла (row, column).
-    """
-    center_x, center_y = contourlet_invariant_centroid(image, centroid_radius)
-    top = int(round(center_y - (roi_size - 1.0) / 2.0))
-    left = int(round(center_x - (roi_size - 1.0) / 2.0))
-    top = min(max(top, 0), image.shape[0] - roi_size)
-    left = min(max(left, 0), image.shape[1] - roi_size)
-    return top, left
-
-
-cdef object contourlet_centered_roi_origin(object image, object roi_size):
-    """
-    Размещает ROI по геометрическому центру изображения.
-
-    Args:
-        image: двумерный массив.
-        roi_size: сторона ROI.
-
-    Returns:
-        Координаты верхнего левого угла (row, column).
-    """
-    return (image.shape[0] - roi_size) // 2, (image.shape[1] - roi_size) // 2
-
-
-cdef object contourlet_normalized_luma(
-    object image,
-    object normalize,
-    object target_std,
-    object canonical_shape,
-    object bounds_mode='fixed',
-    object sign_mode='fifth_moment',
-):
-    """
-    Получает яркость и выполняет выбранную моментную нормализацию.
-
-    Args:
-        image: RGB-изображение.
-        normalize: флаг нормализации.
-        target_std: масштаб координат.
-        canonical_shape: форма фиксированного растра.
-        bounds_mode: политика границ растра.
-        sign_mode: правило знаков масштабирования.
-
-    Returns:
-        Яркостная матрица и матрица преобразования 3x3.
-    """
-    luma = contourlet_to_luma(image)
-    if not normalize:
-        return luma.copy(), np.eye(3, dtype=np.float64)
-    transform = contourlet_moment_transform(luma, target_std, canonical_shape, sign_mode=sign_mode)
-    output_shape = canonical_shape
-    if bounds_mode == "full":
-        transform, output_shape = contourlet_full_bounds_transform(luma.shape, transform)
-    elif bounds_mode != "fixed":
-        raise ValueError(f"unsupported normalization bounds mode: {bounds_mode!r}")
-    return contourlet_warp_forward(luma, transform, output_shape), transform
-
-
-cdef object contourlet_profile_geometry(object roi_size, object block_size, object canonical_shape):
-    """
-    Проверяет кратность ROI и размеры канонического растра.
-
-    Args:
-        roi_size: сторона ROI.
-        block_size: сторона блока.
-        canonical_shape: форма канонического растра.
-    """
-    if roi_size % (2 * block_size):
-        raise ValueError("roi_size must be divisible by 2 * block_size")
-    if min(canonical_shape) < roi_size:
-        raise ValueError(f"roi_size={roi_size} does not fit canonical_shape={canonical_shape}")
-
+    observed = np.asarray(coefficients, dtype=np.float64).ravel()
+    if noise_std == 0.0:
+        one = _contourlet_log_density(observed, beta, sigma_x, a3, 1)
+        zero = _contourlet_log_density(observed, beta, sigma_x, a3, 0)
+    else:
+        offset = 1.5 * noise_std
+        one = logsumexp(np.stack((
+            _contourlet_log_density(observed - offset, beta, sigma_x, a3, 1),
+            np.log(2.0) + _contourlet_log_density(observed, beta, sigma_x, a3, 1),
+            _contourlet_log_density(observed + offset, beta, sigma_x, a3, 1),
+        )), axis=0) - np.log(4.0)
+        zero = logsumexp(np.stack((
+            _contourlet_log_density(observed - offset, beta, sigma_x, a3, 0),
+            np.log(2.0) + _contourlet_log_density(observed, beta, sigma_x, a3, 0),
+            _contourlet_log_density(observed + offset, beta, sigma_x, a3, 0),
+        )), axis=0) - np.log(4.0)
+    return int(np.sum(np.clip(one - zero, -coefficient_llr_clip,
+                              coefficient_llr_clip)) >= decision_threshold)
 
 cdef cnp.ndarray dft_validate_image(object image):
     """

@@ -13,6 +13,7 @@ Cython>=3.0.0
 setuptools>=42
 scipy>=1.10
 matplotlib>=3.7
+pycontourlet @ git+https://github.com/itsmazay/pycontourlet.git@7eef4b7ec215adec14ca2537015be843aa886dab
 
 pytest>=7.0.0
 pytest-cov>=4.0

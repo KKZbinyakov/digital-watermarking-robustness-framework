@@ -1,0 +1,118 @@
+# Runnable pipeline profile. Exact published values and author-specific random streams
+# are retained in examples/pipeline/dft_paper_reproduction_manifest.yaml.
+schema_version: 1
+experiment:
+  name: dft-frequency-pipeline
+  description: Runnable frequency-method profile; the separate paper protocol retains author-specific bits, keys, and seed sequences.
+  seed: 2026
+  repeats: 1
+  tags:
+  - frequency
+  - dft
+plugins:
+- dwarf.ready_solutions
+dataset:
+  type: directory
+  path: ../../tests/data_embed/images/DFT
+  recursive: false
+  extensions:
+  - .tiff
+  shuffle: false
+  preprocessing:
+    color_mode: L
+    exif_transpose: false
+watermark:
+  type: random_bits
+  length: 64
+  scope: per_image
+embeddings:
+- id: dft
+  name: DFT
+  embedding:
+    params:
+      fixed:
+        key: 9cb4761f1990530f07473f3e852958d4f62f52d08a3e76e5ded71a36421c4a9c
+  extraction:
+    params:
+      fixed:
+        key: 9cb4761f1990530f07473f3e852958d4f62f52d08a3e76e5ded71a36421c4a9c
+attack_scenarios:
+- id: clean
+  steps: []
+- id: median
+  steps:
+  - name: Median_Filter
+    params:
+      grid:
+        window:
+        - 3
+        - 5
+        - 7
+    color_mode: RGB
+- id: jpeg
+  steps:
+  - name: Jpeg
+    params:
+      fixed:
+        grayscale: true
+        return_stats: true
+      grid:
+        quality:
+        - 1
+        - 3
+        - 5
+        - 8
+        - 12
+        - 18
+        - 25
+        - 35
+        - 50
+        - 75
+    color_mode: RGB
+- id: jpeg2000
+  steps:
+  - name: Jpeg2000
+    params:
+      fixed:
+        grayscale: true
+        irreversible: false
+        return_stats: true
+      grid:
+        compression_ratio:
+        - 8
+        - 12
+        - 16
+        - 24
+        - 32
+        - 48
+        - 64
+        - 96
+        - 128
+    color_mode: RGB
+metrics:
+- id: embedding-psnr
+  name: PSNR
+  checkpoint: after_embedding
+  inputs:
+    original_image: original_image
+    distorted_image: embedded_image
+  color_mode: RGB
+- id: ber
+  name: BER
+  checkpoint: after_extraction
+  inputs:
+    original_bits: original_watermark
+    extracted_bits: extracted_watermark
+execution:
+  backend: process
+  workers: 1
+  max_in_flight: 1
+  start_method: spawn
+output:
+  directory: ../../runs_frequency/dft
+  overwrite: false
+  save_images: none
+  exports:
+  - csv
+report:
+  enabled: false
