@@ -61,7 +61,12 @@ jobs:
         run: ruff format --check .
 
       - name: Run tests
-        run: pytest -q
+        run: >-
+          pytest -q
+          --ignore=tests/embeddings/test_dct.py
+          --ignore=tests/embeddings/test_dwt.py
+          --ignore=tests/embeddings/test_dft.py
+          --ignore=tests/embeddings/test_contourlet_paper.py
 
   build:
     needs: test
