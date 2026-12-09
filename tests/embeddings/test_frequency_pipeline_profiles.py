@@ -61,9 +61,7 @@ def test_profile_completes_clean_and_attacked_case_via_cli(method, tmp_path):
     profile["dataset"]["include"] = [protocol["experiment"]["hosts"][SMOKE_HOSTS[method]]["file"]]
     profile["output"]["directory"] = str(tmp_path / "results")
     selected = ["clean", SMOKE_ATTACKS[method]]
-    profile["attack_scenarios"] = [
-        scenario for scenario in profile["attack_scenarios"] if scenario["id"] in selected
-    ]
+    profile["attack_scenarios"] = [scenario for scenario in profile["attack_scenarios"] if scenario["id"] in selected]
     attack = profile["attack_scenarios"][1]["steps"][0]
     for name, values in attack["params"].get("grid", {}).items():
         attack["params"]["grid"][name] = values[:1]

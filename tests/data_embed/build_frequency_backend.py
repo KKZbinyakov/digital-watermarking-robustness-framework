@@ -15,8 +15,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--algorithms", nargs="+", choices=("dct", "dwt", "dft", "contourlet"),
-                        default=("dct", "dwt", "dft"))
+    parser.add_argument(
+        "--algorithms", nargs="+", choices=("dct", "dwt", "dft", "contourlet"), default=("dct", "dwt", "dft")
+    )
     args = parser.parse_args()
 
     repo = args.repo.resolve()

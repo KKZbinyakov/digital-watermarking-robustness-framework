@@ -17,8 +17,7 @@ class Contourlet_Rotation_MSE(Ready_Robustness_Expertise):
         ``'min_distance'`` выбирает гипотезу, ближайшую к исходному σ;
         это диагностическая модификация, отсутствующая в статье.
         """
-        defaults = {"original_sigma": None, "rotated_sigma_f0": None,
-                    "rotated_sigma_f1": None, "branch_mode": "paper"}
+        defaults = {"original_sigma": None, "rotated_sigma_f0": None, "rotated_sigma_f1": None, "branch_mode": "paper"}
         args = {**defaults, **args}
         vectors = []
         for name in ("original_sigma", "rotated_sigma_f0", "rotated_sigma_f1"):
@@ -33,6 +32,5 @@ class Contourlet_Rotation_MSE(Ready_Robustness_Expertise):
             difference = original - np.minimum(f0, f1)
             return float(np.mean(difference * difference))
         if args["branch_mode"] == "min_distance":
-            return float(np.mean(np.minimum(np.square(original - f0),
-                                            np.square(original - f1))))
+            return float(np.mean(np.minimum(np.square(original - f0), np.square(original - f1))))
         raise ValueError("branch_mode must be 'paper' or 'min_distance'")

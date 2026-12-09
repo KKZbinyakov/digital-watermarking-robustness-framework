@@ -29,20 +29,29 @@ def evidence(tmp_path_factory):
     prior = os.environ.get("CONTOURLET_PAPER_EVIDENCE_DIR")
     result_dir = Path(prior).resolve() if prior else tmp_path_factory.mktemp("contourlet_paper_run")
     if not prior:
-        command = [sys.executable, "-u", str(RUNNER), "--config", str(SPEC),
-                   "--output-dir", str(result_dir), "--workers", str(min(8, os.cpu_count() or 1))]
+        command = [
+            sys.executable,
+            "-u",
+            str(RUNNER),
+            "--config",
+            str(SPEC),
+            "--output-dir",
+            str(result_dir),
+            "--workers",
+            str(min(8, os.cpu_count() or 1)),
+        ]
         environment = os.environ.copy()
         environment["PYTHONIOENCODING"] = "utf-8"
-        completed = subprocess.run(command, cwd=ROOT, env=environment,
-                                   capture_output=True, text=True, timeout=14400, check=False)
+        completed = subprocess.run(
+            command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=14400, check=False
+        )
         assert completed.returncode == 0, (
             f"Contourlet paper reproduction failed (exit {completed.returncode})\n"
             f"stdout:\n{completed.stdout[-12000:]}\nstderr:\n{completed.stderr[-12000:]}"
         )
     assert {path.name for path in result_dir.iterdir()} == set(spec["experiment"]["outputs"])
     observations = csv_rows(result_dir, "observations.csv")
-    summary = index_rows(csv_rows(result_dir, "summary.csv"),
-                         ("group", "image", "x", "length"))
+    summary = index_rows(csv_rows(result_dir, "summary.csv"), ("group", "image", "x", "length"))
     manifest = json.loads((result_dir / "manifest.json").read_text(encoding="utf-8"))
     return spec, observations, summary, manifest
 
@@ -68,9 +77,7 @@ def test_fresh_sources_and_inputs(evidence):
         "rotation": "dwarf/ready_solutions/attack_solutions/geometric/rotation.py",
         "rotation_mse": "dwarf/ready_solutions/expertise_solutions/robustness/contourlet_rotation_mse.py",
     }
-    assert manifest["dependency_sha256"] == {
-        name: sha256(ROOT / path) for name, path in dependency_paths.items()
-    }
+    assert manifest["dependency_sha256"] == {name: sha256(ROOT / path) for name, path in dependency_paths.items()}
     assert tuple(manifest["inputs"]) == IMAGES
     for name in IMAGES:
         host = experiment["hosts"][name]
@@ -79,13 +86,16 @@ def test_fresh_sources_and_inputs(evidence):
     assert sha256(Path(manifest["pycontourlet_file"])) == manifest["pycontourlet_sha256"]
 
 
-@pytest.mark.parametrize("group,reference,x_key,y_key,limit_key", [
-    ("awgn", "figure11a_awgn_approx", "noise_sigma_levels", "ber_percent", "figure11a_awgn_ber_pp"),
-    ("jpeg", "figure11b_jpeg_approx", "qualities", "ber_percent", "figure11b_jpeg_ber_pp"),
-    ("salt", "tableI_salt_pepper", "density_percent", "ber_percent", "tableI_salt_ber_pp"),
-    ("scaling", "tableIII_scaling", "factors", "ber_percent", "tableIII_scaling_ber_pp"),
-    ("tableII", "tableII_rotation", "angles_degrees", "ber_percent", "tableII_rotation_ber_pp"),
-])
+@pytest.mark.parametrize(
+    "group,reference,x_key,y_key,limit_key",
+    [
+        ("awgn", "figure11a_awgn_approx", "noise_sigma_levels", "ber_percent", "figure11a_awgn_ber_pp"),
+        ("jpeg", "figure11b_jpeg_approx", "qualities", "ber_percent", "figure11b_jpeg_ber_pp"),
+        ("salt", "tableI_salt_pepper", "density_percent", "ber_percent", "tableI_salt_ber_pp"),
+        ("scaling", "tableIII_scaling", "factors", "ber_percent", "tableIII_scaling_ber_pp"),
+        ("tableII", "tableII_rotation", "angles_degrees", "ber_percent", "tableII_rotation_ber_pp"),
+    ],
+)
 def test_published_attack_points(evidence, group, reference, x_key, y_key, limit_key):
     spec, _, summary, _ = evidence
     article = spec["reference"][reference]
@@ -98,7 +108,8 @@ def test_published_attack_points(evidence, group, reference, x_key, y_key, limit
     assert_max_delta(
         (
             (f"{name}/{x}", summary[group, name, str(x), ""]["measured"], article[y_key][name][i])
-            for name in IMAGES for i, x in enumerate(article[x_key])
+            for name in IMAGES
+            for i, x in enumerate(article[x_key])
         ),
         spec["agreement"][limit_key],
         f"Akhaee {reference} BER (percentage points)",
@@ -110,7 +121,8 @@ def test_figure9_psnr(evidence):
     paper = spec["reference"]["figure9_psnr_db"]
     assert_max_delta(
         ((name, summary["figure9", name, "0", ""]["measured"], paper[name]) for name in IMAGES),
-        spec["agreement"]["figure9_psnr_db"], "Akhaee Figure 9 PSNR (dB)",
+        spec["agreement"]["figure9_psnr_db"],
+        "Akhaee Figure 9 PSNR (dB)",
     )
     for name in IMAGES:
         assert int(summary["figure9", name, "0", ""]["count"]) == 20
@@ -125,21 +137,28 @@ def test_comparison_tables(evidence):
     ):
         paper = spec["reference"][section]
         assert_max_delta(
-            ((str(x), summary[group, "Baboon", str(x), ""]["measured"], paper["proposed_ber_percent"][i])
-             for i, x in enumerate(paper[x_key])),
-            spec["agreement"][limit_key], f"Akhaee {section} BER (percentage points)",
+            (
+                (str(x), summary[group, "Baboon", str(x), ""]["measured"], paper["proposed_ber_percent"][i])
+                for i, x in enumerate(paper[x_key])
+            ),
+            spec["agreement"][limit_key],
+            f"Akhaee {section} BER (percentage points)",
         )
-    assert all(int(summary["tableIV", "Baboon", str(x), ""]["count"]) == 20
-               for x in spec["reference"]["tableIV_jpeg_64bit"]["qualities"])
-    assert all(int(summary["tableV", "Baboon", str(x), ""]["count"]) == 1
-               for x in spec["reference"]["tableV_rotation_64bit"]["angles_degrees"])
+    assert all(
+        int(summary["tableIV", "Baboon", str(x), ""]["count"]) == 20
+        for x in spec["reference"]["tableIV_jpeg_64bit"]["qualities"]
+    )
+    assert all(
+        int(summary["tableV", "Baboon", str(x), ""]["count"]) == 1
+        for x in spec["reference"]["tableV_rotation_64bit"]["angles_degrees"]
+    )
 
 
 def test_capacity_and_angle_search_evidence(evidence):
     spec, observations, summary, _ = evidence
     grid = spec["experiment"]["attack_grid"]
     capacities = [row for row in summary.values() if row["group"] == "capacity"]
-    assert len(capacities) == len(IMAGES)*len(grid["capacity_lengths"])*len(grid["capacity_sigma"])
+    assert len(capacities) == len(IMAGES) * len(grid["capacity_lengths"]) * len(grid["capacity_sigma"])
     assert all(int(row["count"]) == 2 and 0 <= finite(row["measured"]) <= 100 for row in capacities)
     assert len([row for row in summary.values() if row["group"] == "figure15"]) == len(grid["capacity_lengths"])
     angles = [row for row in observations if row["group"] == "figure12"]
@@ -151,22 +170,24 @@ def test_capacity_and_angle_search_evidence(evidence):
     assert len([row for row in summary.values() if row["group"] == "figure12_fine"]) == 42
     noisy_64bit = [row for row in summary.values() if row["group"] == "figure14" and row["image"] == "Baboon"]
     assert len(noisy_64bit) == len(grid["comparison_awgn_sigma"])
-    assert all(int(row["count"]) == 20 and math.isfinite(finite(row["attacked_psnr_db_mean"]))
-               for row in noisy_64bit)
+    assert all(int(row["count"]) == 20 and math.isfinite(finite(row["attacked_psnr_db_mean"])) for row in noisy_64bit)
 
 
-@pytest.mark.parametrize("group,section,x_key,y_key,limit_key", [
-    ("figure10", "figure10_capacity_approx", "noise_sigma_levels", "bits", "figure10_capacity_bits"),
-    ("figure13", "figure13_awgn_approx", "noise_sigma_levels", "ber_percent", "figure13_awgn_ber_pp"),
-])
+@pytest.mark.parametrize(
+    "group,section,x_key,y_key,limit_key",
+    [
+        ("figure10", "figure10_capacity_approx", "noise_sigma_levels", "bits", "figure10_capacity_bits"),
+        ("figure13", "figure13_awgn_approx", "noise_sigma_levels", "ber_percent", "figure13_awgn_ber_pp"),
+    ],
+)
 def test_aggregate_figures(evidence, group, section, x_key, y_key, limit_key):
     spec, _, summary, _ = evidence
     paper = spec["reference"][section]
     xs = paper[x_key] if group == "figure10" else paper[x_key][1:]
     assert_max_delta(
-        ((str(x), summary[group, "average", str(x), ""]["measured"], paper[y_key][paper[x_key].index(x)])
-         for x in xs),
-        spec["agreement"][limit_key], f"Akhaee {section}",
+        ((str(x), summary[group, "average", str(x), ""]["measured"], paper[y_key][paper[x_key].index(x)]) for x in xs),
+        spec["agreement"][limit_key],
+        f"Akhaee {section}",
     )
 
 

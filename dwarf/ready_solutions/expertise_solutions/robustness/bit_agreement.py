@@ -48,7 +48,5 @@ class Bit_Agreement(Ready_Robustness_Expertise):
         )
         if length == 0:
             raise ValueError("nothing to compare: both bit strings are empty")
-        matches = np.count_nonzero(
-            bits_to_array(original) == bits_to_array(extracted, allow_erasure=count_erasures)
-        )
+        matches = np.count_nonzero(bits_to_array(original) == bits_to_array(extracted, allow_erasure=count_erasures))
         return float(matches / length)
