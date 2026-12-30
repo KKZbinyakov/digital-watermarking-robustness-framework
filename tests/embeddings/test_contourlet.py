@@ -81,6 +81,13 @@ def test_barbara_128_bit_clean_round_trip_with_regularized_detector():
     np.testing.assert_array_equal(
         Contourlet.extraction(input_image=marked, side_info=key, noise_std=np.zeros(bits.size)), bits
     )
+    np.testing.assert_array_equal(
+        Contourlet.extraction(input_image=marked, side_info=key, coefficient_gain=np.ones(bits.size)), bits
+    )
+    with pytest.raises(ValueError, match="coefficient_gain"):
+        Contourlet.extraction(input_image=marked, side_info=key, coefficient_gain=0)
+    with pytest.raises(ValueError, match="coefficient_gain"):
+        Contourlet.extraction(input_image=marked, side_info=key, coefficient_gain=np.ones(bits.size - 1))
 
 
 def test_pipeline_profile_uses_five_study_images_and_expands_cases():

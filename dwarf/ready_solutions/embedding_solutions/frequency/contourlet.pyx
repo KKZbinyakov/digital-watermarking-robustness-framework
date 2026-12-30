@@ -18,6 +18,9 @@ paper's equal-prior ML decision. noise_std is the standard deviation in the
 selected directional subband, either one scalar or one value per marked block.
 coefficient_llr_clip optionally bounds each coefficient's log-likelihood
 contribution; this is a validated experimental variant, not in the paper.
+coefficient_gain optionally divides observed subband coefficients by a positive
+per-block JPEG attenuation estimate before the paper's ML detector. This
+channel equalization is an experimental extension; its default is 1.0.
 """
 
 import operator
@@ -71,14 +74,15 @@ cdef object _embed_core(cnp.ndarray luma, const cnp.uint8_t[::1] watermark,
 
 cdef cnp.ndarray _extract_core(cnp.ndarray luma, object positions, object saved_directions,
                                 const double[::1] betas, const double[::1] sigmas,
-                                const double[::1] noise_stds, double a3, double beta_cap,
-                                double decision_threshold, double coefficient_llr_clip):
+                                const double[::1] noise_stds, const double[::1] coefficient_gains,
+                                double a3, double beta_cap, double decision_threshold,
+                                double coefficient_llr_clip):
     """Equations (20)-(22): one ML decision per selected block."""
     cdef cnp.ndarray extracted = np.empty(len(positions), dtype=np.int8)
     cdef Py_ssize_t j, top, left, blocks_w = luma.shape[1] // 16
     cdef int direction
     cdef double beta
-    cdef object coefficients
+    cdef object coefficients, band
 
     for j in range(len(positions)):
         top = (positions[j] // blocks_w) * 16
@@ -87,9 +91,11 @@ cdef cnp.ndarray _extract_core(cnp.ndarray luma, object positions, object saved_
         direction = (int(saved_directions[j]) if saved_directions is not None
                      else contourlet_select_subband(coefficients[3]))
         beta = min(betas[j], beta_cap)
-        extracted[j] = contourlet_detect(coefficients[3][direction], beta, sigmas[j],
-                                         a3, noise_stds[j], decision_threshold,
-                                         coefficient_llr_clip)
+        band = coefficients[3][direction]
+        if coefficient_gains[j] != 1.0:
+            band = band / coefficient_gains[j]
+        extracted[j] = contourlet_detect(band, beta, sigmas[j], a3, noise_stds[j],
+                                         decision_threshold, coefficient_llr_clip)
     return extracted
 
 
@@ -137,7 +143,7 @@ class Contourlet(Ready_Frequency_Embeddings):
     def extraction(**args):
         defaults = {"input_image": None, "side_info": None, "num_bits": None,
                     "noise_std": 0.0, "beta_cap": 2.0, "decision_threshold": 0.0,
-                    "coefficient_llr_clip": None}
+                    "coefficient_llr_clip": None, "coefficient_gain": 1.0}
         unknown = set(args) - defaults.keys() - _PIPELINE_CONTEXT
         if unknown:
             raise TypeError(f"Unknown Akhaee Contourlet extraction parameters: {sorted(unknown)}")
@@ -194,6 +200,19 @@ class Contourlet(Ready_Frequency_Embeddings):
             raise ValueError("noise_std must be a scalar or a vector of selected-block length")
         if not np.all(np.isfinite(noise_stds)) or np.any(noise_stds < 0):
             raise ValueError("noise_std values must be finite and nonnegative")
+        cdef cnp.ndarray coefficient_gains
+        try:
+            coefficient_gains = np.asarray(args["coefficient_gain"], dtype=np.float64)
+        except (TypeError, ValueError):
+            raise TypeError("coefficient_gain must be a positive scalar or one value per selected block") from None
+        if coefficient_gains.ndim == 0:
+            coefficient_gains = np.full(positions.size, float(coefficient_gains), dtype=np.float64)
+        elif coefficient_gains.ndim == 1 and coefficient_gains.shape[0] == positions.size:
+            coefficient_gains = np.ascontiguousarray(coefficient_gains)
+        else:
+            raise ValueError("coefficient_gain must be a scalar or a vector of selected-block length")
+        if not np.all(np.isfinite(coefficient_gains)) or np.any(coefficient_gains <= 0):
+            raise ValueError("coefficient_gain values must be finite and positive")
         cdef double beta_cap
         if args["beta_cap"] is None:
             beta_cap = float("inf")
@@ -226,5 +245,7 @@ class Contourlet(Ready_Frequency_Embeddings):
         cdef const double[::1] beta_view = betas
         cdef const double[::1] sigma_view = sigmas
         cdef const double[::1] noise_view = noise_stds
+        cdef const double[::1] gain_view = coefficient_gains
         return _extract_core(contourlet_luma(image), positions, saved_directions, beta_view, sigma_view,
-                             noise_view, a3, beta_cap, decision_threshold, coefficient_llr_clip)
+                             noise_view, gain_view, a3, beta_cap, decision_threshold,
+                             coefficient_llr_clip)

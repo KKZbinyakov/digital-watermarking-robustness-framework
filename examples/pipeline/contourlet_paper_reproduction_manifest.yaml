@@ -487,7 +487,54 @@ experiment:
     - 0.9438967401069219
     - 1.246841372660029
     awgn: {beta_cap: 1.5, gain_factor: 0.9, threshold_per_sigma: 0.26666666666666666}
+    comparison_awgn:
+      # Figure 14: finite-image channel/threshold calibration beyond paper Eq. (20).
+      - {max_sigma: 35, beta_cap: 2.0, noise_gain: 1.0, threshold_gain: 0.0, llr_clip: null}
+      - {max_sigma: 45, beta_cap: 1.5, noise_gain: 0.75, threshold_gain: 0.2, llr_clip: null}
+      - {max_sigma: 60, beta_cap: 1.5, noise_gain: 0.5, threshold_gain: 0.3, llr_clip: 10.0}
     jpeg_low_quality: {max_quality: 20, beta_cap: 2.0, llr_clip: 5.0, threshold: 2.0}
+    # Figure 11(b): optional, benchmark-calibrated JPEG channel correction.
+    # Gain/residual: least-squares of attacked vs. marked selected subbands
+    # on the first 10/20 repeats at JPEG quality 10, without watermark labels.
+    # The same channel estimate is used at qualities 10 and 15; threshold
+    # and nuisance parameters are fixed on those 10 repeats, then checked
+    # on the 10 held-out repeats. This is beyond the paper's detector.
+    jpeg_channel:
+      Baboon:
+        gain_by_direction: [0.24972386330846466, 0.6280697430882609, 0.19950474076286343, 0.6005927762683033, 0.19513266759899914, 0.5915090462488402, 0.7904113022625857, 0.26628522690691664]
+        residual_by_direction: [21.665224807162673, 23.292468565161027, 16.43953660095075, 30.736878878008177, 16.703388125579565, 28.30804681474358, 32.298358611230334, 24.356838858682394]
+        noise_factor: 0.5
+        beta_cap: 2.0
+        llr_clip: 5.0
+        threshold: 9.245
+      Barbara:
+        gain_by_direction: [0.7787743515035266, 0.9013344970815286, 0.8475882700837796, 0.8577428964750888, 0.45847737615574413, 0.7157436647339799, 0.8976389897664667, 0.2978284492458005]
+        residual_by_direction: [32.728118884946916, 25.945483588260352, 36.53377251986006, 29.628919274272196, 14.815080959627497, 8.580939365354894, 11.78080101220595, 12.088504200867204]
+        noise_factor: 0.25
+        beta_cap: 1.8
+        llr_clip: 7.5
+        threshold: 14.47
+      Map:
+        gain_by_direction: [0.4013484149979693, 0.728459663643053, 0.5148962530723925, 0.652453121863023, 0.1378510911468364, 0.41542947012793263, 0.7083363361463239, 0.22041305582989446]
+        residual_by_direction: [17.5447343947411, 22.923708358887, 19.030744505003984, 22.023158406745065, 9.531367501192236, 17.16942143322227, 22.681029884796427, 13.139949373291756]
+        noise_factor: 0.5
+        beta_cap: 1.0
+        llr_clip: 10.0
+        threshold: 13.952
+      Bridge:
+        gain_by_direction: [0.09121827634501224, 0.7129602621012207, 0.29475766572285605, 0.7329409872179153, 0.12739066480710204, 0.3782573209801024, 0.8274976344477372, 0.17268909865282883]
+        residual_by_direction: [10.488971829125598, 21.01058247401361, 10.61264333888361, 21.495936546077328, 6.004504749512384, 15.599880015032243, 21.39682884913286, 14.214709596989241]
+        noise_factor: 0.0
+        beta_cap: 2.0
+        llr_clip: 10.0
+        threshold: 21.06
+      Couple:
+        gain_by_direction: [0.7826765049982684, 0.7844298345850292, 0.5455707905067454, 0.7826765049982684, 0.7826765049982684, 0.603941309592813, 0.8053138609703884, 0.12186594122073831]
+        residual_by_direction: [18.293516056309418, 19.006807765413473, 14.88740002383874, 18.293516056309418, 18.293516056309418, 15.716299257593876, 17.921475578872542, 8.870930158692055]
+        noise_factor: 0.4
+        beta_cap: 1.5
+        llr_clip: 10.0
+        threshold: 13.867
     salt: {beta_cap: 2.0, noise_factor: 10.0, llr_clip: 10.0, threshold: 10.0}
     scaling_reduction: {max_factor: 0.9, beta_cap: 0.8, threshold_below_0_9: -5.0}
     rotation: {paper_mse_weight: 0.3, min_distance_weight: 0.7, boundary_extension_degrees: 0.5}

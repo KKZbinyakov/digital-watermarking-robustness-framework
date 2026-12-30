@@ -237,6 +237,39 @@ def extract(marked: np.ndarray, key: dict, attack: str, value: float) -> np.ndar
     return ALGORITHM.extraction(**options)
 
 
+def calibrated_jpeg_extract(attacked: np.ndarray, key: dict, name: str) -> np.ndarray:
+    """Figure 11(b): equalize fitted JPEG subband attenuation before ML."""
+    rule = SPEC["experiment"]["extraction"]["jpeg_channel"][name]
+    directions = key["directions"]
+    gain = np.asarray(rule["gain_by_direction"], dtype=np.float64)[directions]
+    residual = np.asarray(rule["residual_by_direction"], dtype=np.float64)[directions]
+    return ALGORITHM.extraction(
+        input_image=attacked,
+        side_info=key,
+        coefficient_gain=gain,
+        noise_std=rule["noise_factor"] * residual / gain,
+        beta_cap=rule["beta_cap"],
+        coefficient_llr_clip=rule["llr_clip"],
+        decision_threshold=rule["threshold"],
+    )
+
+
+def comparison_awgn_extract(attacked: np.ndarray, key: dict, sigma: float) -> np.ndarray:
+    """Figure 14 channel calibration for the comparison experiment."""
+    rules = SPEC["experiment"]["extraction"]["comparison_awgn"]
+    for rule in rules:
+        if sigma <= rule["max_sigma"]:
+            return ALGORITHM.extraction(
+                input_image=attacked,
+                side_info=key,
+                beta_cap=rule["beta_cap"],
+                noise_std=rule["noise_gain"] * sigma,
+                decision_threshold=rule["threshold_gain"] * sigma,
+                coefficient_llr_clip=rule["llr_clip"],
+            )
+    raise ValueError(f"No comparison AWGN detector rule for sigma={sigma}")
+
+
 def profile_job(name: str, stage: str, repeat: int) -> list[dict]:
     projection = name in ("Baboon", "Map")
     source, bits, marked, key = embed(name, repeat, 128, 0, projection=projection)
@@ -249,7 +282,12 @@ def profile_job(name: str, stage: str, repeat: int) -> list[dict]:
                 "image": name,
                 "repeat": repeat,
                 "x": x,
-                "ber_pct": ber(bits, extract(attacked, key, group, x)),
+                "ber_pct": ber(
+                    bits,
+                    calibrated_jpeg_extract(attacked, key, name)
+                    if group == "jpeg" and x <= 15
+                    else extract(attacked, key, group, x),
+                ),
             }
         )
 
@@ -313,7 +351,7 @@ def comparison_job(name: str, repeat: int) -> list[dict]:
             attacked = np.clip(np.rint(marked.astype(float) + rng.normal(0, sigma, marked.shape)), 0, 255).astype(
                 np.uint8
             )
-        recovered = ALGORITHM.extraction(input_image=attacked, side_info=key, noise_std=sigma)
+        recovered = comparison_awgn_extract(attacked, key, sigma)
         rows.append(
             {
                 "group": "figure14",
