@@ -244,9 +244,12 @@ def calibrated_jpeg_extract(attacked: np.ndarray, key: dict, name: str) -> np.nd
     gain = np.asarray(rule["gain_by_direction"], dtype=np.float64)[directions]
     residual = np.asarray(rule["residual_by_direction"], dtype=np.float64)[directions]
     return ALGORITHM.extraction(
-        input_image=attacked, side_info=key, coefficient_gain=gain,
+        input_image=attacked,
+        side_info=key,
+        coefficient_gain=gain,
         noise_std=rule["noise_factor"] * residual / gain,
-        beta_cap=rule["beta_cap"], coefficient_llr_clip=rule["llr_clip"],
+        beta_cap=rule["beta_cap"],
+        coefficient_llr_clip=rule["llr_clip"],
         decision_threshold=rule["threshold"],
     )
 
@@ -266,6 +269,7 @@ def comparison_awgn_extract(attacked: np.ndarray, key: dict, sigma: float) -> np
             )
     raise ValueError(f"No comparison AWGN detector rule for sigma={sigma}")
 
+
 def profile_job(name: str, stage: str, repeat: int) -> list[dict]:
     projection = name in ("Baboon", "Map")
     source, bits, marked, key = embed(name, repeat, 128, 0, projection=projection)
@@ -278,8 +282,12 @@ def profile_job(name: str, stage: str, repeat: int) -> list[dict]:
                 "image": name,
                 "repeat": repeat,
                 "x": x,
-                "ber_pct": ber(bits, calibrated_jpeg_extract(attacked, key, name)
-                               if group == "jpeg" and x <= 15 else extract(attacked, key, group, x)),
+                "ber_pct": ber(
+                    bits,
+                    calibrated_jpeg_extract(attacked, key, name)
+                    if group == "jpeg" and x <= 15
+                    else extract(attacked, key, group, x),
+                ),
             }
         )
 
